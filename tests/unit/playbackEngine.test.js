@@ -51,6 +51,43 @@ test('each note fires exactly once at its start tick (timeScale 1)', () => {
   assert.deepEqual(events.map(e => e.pitch), [60, 62, 64]);
 });
 
+test('a later clip without modulation does not inherit the previous clip bend', () => {
+  const ctx = freshEngine();
+  const transport = makeFakeTransport({ ticksPerBar: 1920 });
+  const project = {
+    settings: { soundTraits: {} },
+    tracks: [{
+      id: 't1', type: 'midi', instrumentId: 'modern_keys',
+      clips: [
+        {
+          id: 'bent', startBar: 0,
+          snippet: {
+            id: 's-bent', type: 'midi', durationTicks: 1920,
+            modulation: [{ tick: 0, pitchBend: 1, modulation: 0 }],
+            notes: [{ pitch: 60, startTick: 0, durationTick: 120, velocity: 0.8 }],
+          },
+        },
+        {
+          id: 'plain', startBar: 1,
+          snippet: {
+            id: 's-plain', type: 'midi', durationTicks: 1920,
+            notes: [{ pitch: 64, startTick: 0, durationTick: 120, velocity: 0.8 }],
+          },
+        },
+      ],
+    }],
+  };
+  const pe = new PlaybackEngine(transport, project);
+  const synth = pe._getSynthForTrack(project.tracks[0]);
+  pe._trackSynths.set('t1', { synth, instrumentId: 'modern_keys' });
+  for (let tick = 0; tick <= 1920; tick++) pe._processTick(tick, ctx.currentTime + tick * 0.001);
+  const later = synth._voices.get(64);
+  assert.ok(later, 'the unbent clip played its note');
+  for (const osc of [...later.oscillators, ...later.oscillators2]) {
+    assert.equal(osc.detune.value, osc._baseDetune);
+  }
+});
+
 test('a note before the clip start (negative offset) never triggers', () => {
   const ctx = freshEngine();
   const transport = makeFakeTransport({ ticksPerBar: 1920 });

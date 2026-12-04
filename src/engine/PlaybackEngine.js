@@ -563,6 +563,9 @@ export class PlaybackEngine {
         // Play melodic notes
         const synth = instDef?.type === 'synth' ? this._getSynthForTrack(track) : null;
         if (instDef?.type === 'synth' && synth) {
+          // One synth is shared by every clip on the track. A clip with no bend
+          // must not keep the previous clip's cents.
+          synth._bendCents = this._recordedBendCents(snippet, localTick);
           for (const note of events.notes.get(timelineLocalTick) || []) {
             synth.setSoundTraits(clip.soundTraits || note.soundTraits || snippet.soundTraits || this.project?.settings?.soundTraits);
             synth.noteOn(note.pitch, note.velocity ?? 0.8, nextTickTime);
@@ -872,6 +875,16 @@ export class PlaybackEngine {
     if (!source || source.startsWith('blob:')) return null;
     const response = await fetch(source);
     return response.arrayBuffer();
+  }
+
+  _recordedBendCents(snippet, localTick) {
+    const mod = snippet?.modulation;
+    if (!mod?.length) return 0;
+    let idx = 0;
+    while (idx < mod.length && mod[idx].tick <= localTick) idx++;
+    idx -= 1;
+    if (idx < 0 || mod[idx].tick > localTick) return 0;
+    return (Number(mod[idx].pitchBend) || 0) * 200;
   }
 
   _applyModulation(snippet, synth, localTick, clipKey, audioTime = null) {

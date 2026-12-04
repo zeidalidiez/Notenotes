@@ -1,4 +1,5 @@
 import { onActivate } from '../ui/Activation.js';
+import { mountModal } from '../ui/Modal.js';
 /**
  * editRhythmFit — EditMode feature extracted for size; composed back onto
  * EditMode.prototype via Object.assign. Method bodies are unchanged.
@@ -83,8 +84,6 @@ export const EditRhythmFitMixin = {
         </div>
       </div>
     `;
-    document.body.appendChild(overlay);
-
     const readOptions = () => ({
       targetTicks: Number(overlay.querySelector('#rhythm-fit-target')?.value) || targetOptions[0].value,
       gridTicks: Number(overlay.querySelector('#rhythm-fit-grid')?.value) || 240,
@@ -104,9 +103,13 @@ export const EditRhythmFitMixin = {
       this._restoreSnippetStateQuiet(this._rhythmFitPreviewState);
       this._rhythmFitPreviewState = null;
     };
+    const teardown = mountModal(overlay, {
+      initialFocus: '#rhythm-fit-target',
+      onDismiss: restorePreview,
+    });
     const close = () => {
       restorePreview();
-      overlay.remove();
+      teardown();
     };
     const preview = () => {
       if (!this._rhythmFitPreviewState) this._rhythmFitPreviewState = this._snapshotSnippetState();
@@ -131,7 +134,7 @@ export const EditRhythmFitMixin = {
         this._rhythmFitPreviewState = null;
       }
       this._applyRhythmFitToSnippet(readOptions(), false);
-      overlay.remove();
+      teardown();
       this._commitRhythmFit(beforeState);
     });
   },

@@ -12,5 +12,7 @@ export function isNativeControl(target) {
 }
 
 export function isDialogTarget(target) {
-  return Boolean(target?.closest?.('[role="dialog"], [aria-modal="true"]'));
+  const dialog = target?.closest?.('[role="dialog"], [aria-modal="true"]');
+  if (!dialog || dialog.hasAttribute?.('data-performance-surface')) return false;
+  return true;
 }

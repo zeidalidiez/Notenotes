@@ -1,4 +1,5 @@
 import './ChoicePicker.css';
+import { focusableElements } from './InteractionState.js';
 
 function normalizeText(value) {
   return String(value || '').toLowerCase();
@@ -41,6 +42,9 @@ export class ChoicePicker {
 
   open(anchor) {
     this.close();
+    this._previousFocus = document.activeElement;
+    this._app = document.getElementById('app');
+    this._appWasInert = this._app?.hasAttribute('inert') || false;
 
     this.backdrop = document.createElement('div');
     this.backdrop.className = 'choice-picker-backdrop';
@@ -55,6 +59,7 @@ export class ChoicePicker {
 
     document.body.appendChild(this.backdrop);
     document.body.appendChild(this.el);
+    this._app?.setAttribute('inert', '');
     document.addEventListener('keydown', this._onKeyDown);
 
     this._position(anchor);
@@ -63,11 +68,18 @@ export class ChoicePicker {
   }
 
   close() {
+    const previousFocus = this._previousFocus;
+    const app = this._app;
+    const wasInert = this._appWasInert;
     document.removeEventListener('keydown', this._onKeyDown);
     this.backdrop?.remove();
     this.el?.remove();
     this.backdrop = null;
     this.el = null;
+    this._previousFocus = null;
+    this._app = null;
+    if (app && !wasInert) app.removeAttribute('inert');
+    if (previousFocus?.isConnected) previousFocus.focus?.();
   }
 
   _position(anchor) {
@@ -102,7 +114,7 @@ export class ChoicePicker {
 
     this.el.innerHTML = `
       <div class="choice-picker__header">
-        <h2 class="choice-picker__title">${this.title}</h2>
+        <h2 class="choice-picker__title">${this._escapeHtml(this.title)}</h2>
       </div>
       <input class="choice-picker__search" type="search" value="${this._escapeAttr(this._query)}" placeholder="${this._escapeAttr(this.searchPlaceholder)}" aria-label="${this._escapeAttr(this.searchPlaceholder)}">
       <div class="choice-picker__body">
@@ -203,9 +215,18 @@ export class ChoicePicker {
   }
 
   _handleKeyDown(event) {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    this.close();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.close();
+      return;
+    }
+    if (event.key !== 'Tab' || !this.el) return;
+    const elements = focusableElements(this.el);
+    const index = elements.indexOf(document.activeElement);
+    if (event.shiftKey ? index <= 0 : index === elements.length - 1) {
+      event.preventDefault();
+      elements[event.shiftKey ? elements.length - 1 : 0]?.focus();
+    }
   }
 
   _escapeHtml(value) {

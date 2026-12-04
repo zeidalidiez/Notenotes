@@ -180,3 +180,62 @@ test('audio assets are ready before playback and Stop cancels the running source
   await expect.poll(() => page.evaluate(() => window.__notenotes.playbackEngine._activeAudioSources.size)).toBe(0);
   expect(await page.evaluate(() => window.__notenotes.transport.state)).toBe('stopped');
 });
+
+async function revealControl(page, selector) {
+  const target = page.locator(selector);
+  if (await target.isVisible()) return target;
+  await page.locator('#tb-more-btn').click();
+  await expect(target).toBeVisible();
+  return target;
+}
+
+test('dialogs keep focus inside and give it back to the opener', async ({ page }) => {
+  const bpm = page.locator('#bpm-button');
+  if (await bpm.isVisible()) {
+    await bpm.focus();
+    await bpm.press('Enter');
+    await expect(page.locator('.bpm-modal-backdrop')).toBeVisible();
+    await expect(page.locator('#app')).toHaveAttribute('inert', '');
+    await expect(page.locator('#bpm-modal-input')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('#bpm-modal-save')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.bpm-modal-backdrop')).toHaveCount(0);
+    await expect(page.locator('#app')).not.toHaveAttribute('inert');
+    await expect(bpm).toBeFocused();
+  }
+
+  const scale = await revealControl(page, '#project-scale-picker');
+  await scale.focus();
+  await scale.press('Enter');
+  await expect(page.locator('.choice-picker')).toBeVisible();
+  await expect(page.locator('#app')).toHaveAttribute('inert', '');
+  await expect(page.locator('.choice-picker__search')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.choice-picker')).toHaveCount(0);
+  await expect(scale).toBeFocused();
+
+  const suggest = await revealControl(page, '#chord-suggest-button');
+  await suggest.focus();
+  await suggest.press('Enter');
+  await expect(page.locator('.suggest-popover-backdrop')).toBeVisible();
+  await expect(page.locator('#app')).toHaveAttribute('inert', '');
+  await expect(page.locator('#suggest-close')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.suggest-popover-backdrop')).toHaveCount(0);
+  await expect(suggest).toBeFocused();
+
+  const stage = page.locator('#stage-button');
+  await stage.focus();
+  await stage.press('Enter');
+  await expect(page.locator('.stage-overlay')).toBeVisible();
+  await expect(page.locator('#app')).toHaveAttribute('inert', '');
+  await expect(page.locator('.stage-overlay__close')).toBeFocused();
+  await page.keyboard.down('1');
+  await page.keyboard.up('1');
+  await expect(page.locator('.stage-overlay')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.stage-overlay')).toHaveCount(0);
+  await expect(page.locator('#app')).not.toHaveAttribute('inert');
+  await expect(stage).toBeFocused();
+});

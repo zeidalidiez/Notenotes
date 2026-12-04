@@ -1,22 +1,36 @@
 import { focusableElements } from './InteractionState.js';
 
-/** Mount a transient dialog with focus containment and an Escape exit. */
-export function mountModal(overlay, { initialFocus } = {}) {
+/**
+ * Mount a transient dialog with focus containment and an Escape exit.
+ * The returned function removes the dialog without running `onDismiss`.
+ * Escape and a backdrop click run `onDismiss`, then tear the dialog down.
+ * @param {HTMLElement} overlay
+ * @param {{ initialFocus?: string, onDismiss?: () => void, closeOnBackdrop?: boolean }} [options]
+ * @returns {() => void}
+ */
+export function mountModal(overlay, { initialFocus, onDismiss, closeOnBackdrop = true } = {}) {
   const previousFocus = document.activeElement;
   const app = document.getElementById('app');
   const wasInert = app?.hasAttribute('inert');
   document.body.appendChild(overlay);
   app?.setAttribute('inert', '');
-  const close = () => {
+  let tornDown = false;
+  const teardown = () => {
+    if (tornDown) return;
+    tornDown = true;
     overlay.remove();
     if (!wasInert) app?.removeAttribute('inert');
     if (previousFocus?.isConnected) previousFocus.focus?.();
+  };
+  const dismiss = () => {
+    onDismiss?.();
+    teardown();
   };
   overlay.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      close();
+      dismiss();
     } else if (event.key === 'Tab') {
       const elements = focusableElements(overlay);
       const index = elements.indexOf(document.activeElement);
@@ -26,7 +40,9 @@ export function mountModal(overlay, { initialFocus } = {}) {
       }
     }
   });
-  overlay.addEventListener('pointerdown', event => { if (event.target === overlay) close(); });
+  if (closeOnBackdrop) {
+    overlay.addEventListener('pointerdown', event => { if (event.target === overlay) dismiss(); });
+  }
   (initialFocus ? overlay.querySelector(initialFocus) : focusableElements(overlay)[0])?.focus();
-  return close;
+  return teardown;
 }

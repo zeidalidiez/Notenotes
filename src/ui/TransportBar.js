@@ -13,6 +13,7 @@ import { suggestNextChords } from '../engine/ChordSuggestions.js';
 import { TapTempo } from '../engine/TapTempo.js';
 import { ChoicePicker } from './ChoicePicker.js';
 import { icon } from './icons.js';
+import { mountModal } from './Modal.js';
 import { progressionButtonLabel } from './progressionPicker.js';
 import { setSubtreeInteractive } from './InteractionState.js';
 
@@ -431,12 +432,12 @@ export class TransportBar {
         <p class="suggest-popover__hint">Tap a chord to hear it. Suggestions never change what you play.</p>
       </div>
     `;
-    document.body.appendChild(overlay);
     this._suggestPopover = overlay;
-
-    onActivate(overlay, (e) => {
-      if (e.target === overlay) this._closeSuggestPopover();
+    this._suggestTeardown = mountModal(overlay, {
+      initialFocus: '#suggest-close',
+      onDismiss: () => this._closeSuggestPopover(),
     });
+
     onActivate(overlay.querySelector('#suggest-close'), (e) => {
       e.preventDefault();
       this._closeSuggestPopover();
@@ -452,17 +453,13 @@ export class TransportBar {
         button.classList.add('is-playing');
       });
     });
-    this._suggestKeyHandler = (e) => { if (e.key === 'Escape') this._closeSuggestPopover(); };
-    document.addEventListener('keydown', this._suggestKeyHandler);
   }
 
   _closeSuggestPopover() {
-    this._suggestPopover?.remove();
+    const teardown = this._suggestTeardown;
+    this._suggestTeardown = null;
     this._suggestPopover = null;
-    if (this._suggestKeyHandler) {
-      document.removeEventListener('keydown', this._suggestKeyHandler);
-      this._suggestKeyHandler = null;
-    }
+    teardown?.();
   }
 
   setArpLabel(mode) {
@@ -644,8 +641,11 @@ export class TransportBar {
         </div>
       </div>
     `;
-    document.body.appendChild(overlay);
     this._bpmModal = overlay;
+    this._bpmModalTeardown = mountModal(overlay, {
+      initialFocus: '#bpm-modal-input',
+      onDismiss: () => this._closeBpmModal(),
+    });
 
     const input = overlay.querySelector('#bpm-modal-input');
     const value = overlay.querySelector('#bpm-modal-value');
@@ -680,8 +680,10 @@ export class TransportBar {
   }
 
   _closeBpmModal() {
-    this._bpmModal?.remove();
+    const teardown = this._bpmModalTeardown;
+    this._bpmModalTeardown = null;
     this._bpmModal = null;
+    teardown?.();
   }
 
   updateTimeSignature() {

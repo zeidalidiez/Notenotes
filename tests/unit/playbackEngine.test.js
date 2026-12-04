@@ -51,6 +51,60 @@ test('each note fires exactly once at its start tick (timeScale 1)', () => {
   assert.deepEqual(events.map(e => e.pitch), [60, 62, 64]);
 });
 
+test('a later clip without modulation does not inherit the previous clip bend', () => {
+  const ctx = freshEngine();
+  const transport = makeFakeTransport({ ticksPerBar: 1920 });
+  const project = {
+    settings: { soundTraits: {} },
+    tracks: [{
+      id: 't1', type: 'midi', instrumentId: 'modern_keys',
+      clips: [
+        {
+          id: 'bent', startBar: 0,
+          snippet: {
+            id: 's-bent', type: 'midi', durationTicks: 1920,
+            modulation: [{ tick: 0, pitchBend: 1, modulation: 0 }],
+            notes: [{ pitch: 60, startTick: 0, durationTick: 120, velocity: 0.8 }],
+          },
+        },
+        {
+          id: 'plain', startBar: 1,
+          snippet: {
+            id: 's-plain', type: 'midi', durationTicks: 1920,
+            notes: [{ pitch: 64, startTick: 0, durationTick: 120, velocity: 0.8 }],
+          },
+        },
+      ],
+    }],
+  };
+  const pe = new PlaybackEngine(transport, project);
+  const synth = pe._getSynthForTrack(project.tracks[0]);
+  pe._trackSynths.set('t1', { synth, instrumentId: 'modern_keys' });
+  for (let tick = 0; tick <= 1920; tick++) pe._processTick(tick, ctx.currentTime + tick * 0.001);
+  const later = synth._voices.get(64);
+  assert.ok(later, 'the unbent clip played its note');
+  for (const osc of [...later.oscillators, ...later.oscillators2]) {
+    assert.equal(osc.detune.value, osc._baseDetune);
+  }
+});
+
+test('recorded bend follows the modulation cursor and skips points still ahead', () => {
+  const pe = Object.create(PlaybackEngine.prototype);
+  pe._lastModIdx = new Map();
+  const snippet = {
+    modulation: [
+      { tick: 0, pitchBend: 0.5 },
+      { tick: 480, pitchBend: 1 },
+      { tick: 960, pitchBend: -1 },
+    ],
+  };
+  assert.equal(pe._recordedBendCents(snippet, 100, 'c'), 100);
+  assert.equal(pe._recordedBendCents({ modulation: [] }, 100, 'c'), 0);
+  pe._lastModIdx.set('c', 1);
+  assert.equal(pe._recordedBendCents(snippet, 500, 'c'), 200);
+  assert.equal(pe._recordedBendCents(snippet, 200, 'c'), 100);
+});
+
 test('a note before the clip start (negative offset) never triggers', () => {
   const ctx = freshEngine();
   const transport = makeFakeTransport({ ticksPerBar: 1920 });
@@ -123,20 +177,10 @@ test('scheduled noteOff fires after the note duration elapses', () => {
   assert.equal(offs, 1, 'note released once its duration (240 ticks) elapsed');
 });
 
-// --- BUG (intentionally red): recorded modulation is silently dropped on modern voices ---
-//
-// PlaybackEngine._applyModulation (src/engine/PlaybackEngine.js:483-506) reaches for
-// `voice.osc.detune` and `voice.filter.frequency`. But multi-oscillator voices —
-// which every modern/unison preset produces — store `oscillators[]`/`oscillators2[]`
-// and have NO `voice.osc` (src/instruments/WebAudioSynth.js:611). `voice.osc` is
-// undefined, `.detune` throws, and the surrounding `try/catch (e) { /* ignore */ }`
-// swallows it. So the documented "recorded modulation rides on clips" feature does
-// nothing on any modern instrument.
-//
-// This test asserts the modulation DID reach the oscillators. It is red until
-// PlaybackEngine applies modulation against the real voice structure.
+// Modern and unison voices store oscillators[] / oscillators2[], not voice.osc.
+// Recorded pitch bend has to reach those oscillator arrays.
 
-test('BUG: recorded modulation reaches a modern voice oscillators (currently swallowed)', () => {
+test('recorded modulation reaches modern voice oscillators', () => {
   const ctx = freshEngine();
   const transport = makeFakeTransport({ ticksPerBar: 1920 });
   const project = midiTrackProject({
@@ -162,8 +206,7 @@ test('BUG: recorded modulation reaches a modern voice oscillators (currently swa
     .reduce((n, o) => n + o.detune.automation.filter(a => a.op === 'setTargetAtTime').length, 0);
   assert.ok(
     detuneWrites > 0,
-    'modulation should write detune on the voice oscillators, but _applyModulation reached ' +
-    'voice.osc (undefined) and the throw was swallowed — modulation never applied'
+    'modulation should write detune on the voice oscillators'
   );
 });
 

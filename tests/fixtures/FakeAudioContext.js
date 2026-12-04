@@ -194,20 +194,48 @@ class FakeBufferSource extends FakeAudioNode {
     this.playbackRate = new FakeAudioParam(1);
     this.detune = new FakeAudioParam(0);
     this.onended = null;
+    this._explicitStop = false;
+    this._playhead = 0;
+    this._rate = 1;
+    this._rateCursor = 0;
+    const follow = (method) => {
+      const original = this.playbackRate[method].bind(this.playbackRate);
+      this.playbackRate[method] = (value, time, ...rest) => {
+        const result = original(value, time, ...rest);
+        this._onRate(value, time);
+        return result;
+      };
+    };
+    follow('setValueAtTime');
+    follow('setTargetAtTime');
   }
   start(when = this.ctx.currentTime) {
     this._started = true;
     this._startTime = when;
     this.ctx._registry.starts++;
     // A gated/unstopped buffer plays to its natural end, then fires `ended`.
+    // Later playbackRate changes stretch that end, matching a real BufferSource.
     if (this._scheduledStop === null && this.buffer && !this.loop) {
-      const rate = this.playbackRate.value || 1;
-      this._scheduledStop = when + (this.buffer.duration / rate);
+      this._rate = this.playbackRate.value || 1;
+      this._playhead = 0;
+      this._rateCursor = when;
+      this._scheduledStop = when + (this.buffer.duration / this._rate);
     }
     this.ctx._registerSource(this);
   }
+  _onRate(rate, time) {
+    if (!this._started || this._explicitStop || this.loop || !this.buffer) return;
+    const at = Number.isFinite(time) ? time : this.ctx.currentTime;
+    const dt = Math.max(0, at - this._rateCursor);
+    this._playhead += dt * (this._rate || 1);
+    this._rate = rate || 1;
+    this._rateCursor = at;
+    const remaining = this.buffer.duration - this._playhead;
+    this._scheduledStop = remaining <= 0 ? at : at + remaining / this._rate;
+  }
   stop(when = this.ctx.currentTime) {
     this.ctx._registry.stops++;
+    this._explicitStop = true;
     if (this._scheduledStop === null || when < this._scheduledStop) this._scheduledStop = when;
     this.ctx._registerSource(this);
   }

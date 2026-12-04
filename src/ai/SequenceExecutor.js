@@ -16,6 +16,7 @@
  * Building the snippet directly is instant, atomic, and side-effect-free.
  */
 
+import { canonicalDrumId } from '../instruments/drumKits.js';
 import { TICKS_PER_BEAT } from './sequence-schema.js';
 import { getScaleNotes } from '../engine/MusicTheory.js';
 import { pulseCountForMeter, ticksPerBarForMeter } from '../engine/Meter.js';
@@ -88,7 +89,7 @@ export function buildSnippetFromSequence(sequence, context) {
       maxEndTick = Math.max(maxEndTick, startTick + durationTick);
     } else if (ev.type === 'drumHit') {
       hits.push({
-        type: ev.drum,
+        type: canonicalDrumId(ev.drum) || ev.drum,
         startTick,
         velocity: typeof ev.velocity === 'number' ? ev.velocity : DEFAULT_DRUM_VELOCITY,
       });

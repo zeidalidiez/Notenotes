@@ -1,11 +1,11 @@
 /** Exact tick-to-notation conversion shared by ABC downloads and sheet music. */
 import { meterToTimeSignature, quarterBpmForMeter, ticksPerBarForMeter } from '../engine/Meter.js';
 import { MAX_IMPORTED_TICKS } from '../engine/ImportLimits.js';
+import { canonicalDrumId, GM_DRUM_NOTES } from '../instruments/drumKits.js';
 
 const PPQ = 480;
 const LETTERS = ['C', 'C', 'D', 'D', 'E', 'F', 'F', 'G', 'G', 'A', 'A', 'B'];
 const SHARPS = new Set([1, 3, 6, 8, 10]);
-const DRUM_PITCHES = { kick: 35, snare: 38, clap: 40, hihat: 42, cymbal: 45, tomlo: 36, tommid: 41, tomhi: 43, rim: 37, shaker: 44 };
 
 function integer(value, fallback = 0) {
   const number = Number(value);
@@ -47,7 +47,7 @@ function snippetEvents(snippet) {
   return (isDrum ? snippet.hits || [] : snippet.notes || [])
     .filter(event => event.velocity !== 0)
     .map(event => ({
-      pitch: isDrum ? (DRUM_PITCHES[event.type] ?? 38) : integer(event.pitch ?? event.midi ?? event.note, -1),
+      pitch: isDrum ? (GM_DRUM_NOTES[canonicalDrumId(event.type)] ?? -1) : integer(event.pitch ?? event.midi ?? event.note, -1),
       start: Math.max(0, integer(event.startTick ?? event.tick ?? event.timeTick)),
       duration: Math.max(1, integer(isDrum ? 120 : event.durationTick ?? event.durationTicks ?? event.duration, PPQ)),
     }))

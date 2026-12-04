@@ -17,6 +17,7 @@ import {
   resolveInstrumentDefinition,
 } from './InstrumentRegistry.js';
 import { loadSampleInstrument, loadedSampleInstrument } from '../instruments/SamplePack.js';
+import { applyVoiceBend } from './voiceBend.js';
 
 function normalizeTrackVolume(value, fallback = 1) {
   const numeric = Number(value);
@@ -562,7 +563,13 @@ export class PlaybackEngine {
         // Play melodic notes
         const synth = instDef?.type === 'synth' ? this._getSynthForTrack(track) : null;
         if (instDef?.type === 'synth' && synth) {
-          for (const note of events.notes.get(timelineLocalTick) || []) {
+          const starting = events.notes.get(timelineLocalTick) || [];
+          if (starting.length) {
+            // One synth is shared by every clip on the track. Look up this clip's
+            // bend only when a note starts, from the modulation cursor.
+            synth._bendCents = this._recordedBendCents(snippet, localTick, clipKey);
+          }
+          for (const note of starting) {
             synth.setSoundTraits(clip.soundTraits || note.soundTraits || snippet.soundTraits || this.project?.settings?.soundTraits);
             synth.noteOn(note.pitch, note.velocity ?? 0.8, nextTickTime);
             const noteOffTick = tick + Math.max(1, Math.round((note.durationTick ?? 240) * timeScale));
@@ -873,35 +880,38 @@ export class PlaybackEngine {
     return response.arrayBuffer();
   }
 
+  _recordedBendCents(snippet, localTick, clipKey) {
+    const mod = snippet?.modulation;
+    if (!mod?.length) return 0;
+    let idx = clipKey ? (this._lastModIdx.get(clipKey) ?? 0) : 0;
+    if (idx < 0 || idx >= mod.length) idx = 0;
+    while (idx < mod.length && mod[idx].tick <= localTick) idx++;
+    idx -= 1;
+    if (idx < 0 || mod[idx].tick > localTick) return 0;
+    return (Number(mod[idx].pitchBend) || 0) * 200;
+  }
+
   _applyModulation(snippet, synth, localTick, clipKey, audioTime = null) {
-    if (!synth?._voices || !snippet.modulation) return;
+    if (!synth || !snippet.modulation?.length) return;
     const key = clipKey || snippet.id;
-    let idx = this._lastModIdx.get(key) || 0;
+    let idx = this._lastModIdx.get(key) ?? 0;
     const mod = snippet.modulation;
 
-    while (idx < mod.length && mod[idx].tick <= localTick) {
-      idx++;
-    }
+    while (idx < mod.length && mod[idx].tick <= localTick) idx++;
     idx = Math.max(0, idx - 1);
+    if (idx >= mod.length) return;
 
-    if (idx < mod.length && idx !== this._lastModIdx.get(key)) {
-      this._lastModIdx.set(key, idx);
-      const pt = mod[idx];
-      for (const [, voice] of synth._voices) {
-        try {
-          const time = audioTime ?? this._engine.ctx.currentTime;
-          const detune = pt.pitchBend * 200;
-          const oscs = [
-            ...(voice.oscillators || []),
-            ...(voice.oscillators2 || []),
-            voice.osc,
-            voice.osc2,
-          ];
-          for (const osc of oscs) osc?.detune?.setTargetAtTime(detune, time, 0.02);
-          const modFreq = 400 + (pt.modulation / 2) * 7600;
-          voice.filter?.frequency.setTargetAtTime(modFreq, time, 0.05);
-        } catch (e) { /* ignore */ }
-      }
+    const pt = mod[idx];
+    const detune = (Number(pt.pitchBend) || 0) * 200;
+    // Notes that start before the next bend point read this on noteOn.
+    synth._bendCents = detune;
+    if (idx === this._lastModIdx.get(key)) return;
+    this._lastModIdx.set(key, idx);
+    const time = audioTime ?? this._engine.ctx.currentTime;
+    applyVoiceBend(synth, detune, time);
+    const modFreq = 400 + ((Number(pt.modulation) || 0) / 2) * 7600;
+    for (const voice of synth._voices?.values() || []) {
+      try { voice.filter?.frequency.setTargetAtTime(modFreq, time, 0.05); } catch (_) { /* node already stopped */ }
     }
   }
 

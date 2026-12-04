@@ -95,3 +95,24 @@ export const GM_DRUM_NOTES = {
   rim: 37,
   shaker: 82,
 };
+
+// Names the AI contract used before they matched SketchKit ids.
+const DRUM_ID_ALIASES = {
+  tomlow: 'tomlo',
+  tomhigh: 'tomhi',
+};
+
+/**
+ * Map a drum name onto the id SketchKit, MIDI, ABC, and WAV actually play.
+ * Accepts the canonical ids and the older camelCase tom names.
+ * @param {string} name
+ * @returns {string} canonical id, or '' when the name is not a kit voice
+ */
+export function canonicalDrumId(name) {
+  if (typeof name !== 'string') return '';
+  if (Object.prototype.hasOwnProperty.call(GM_DRUM_NOTES, name)) return name;
+  const compact = name.replace(/[\s_-]/g, '').toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(GM_DRUM_NOTES, compact)) return compact;
+  if (Object.prototype.hasOwnProperty.call(DRUM_ID_ALIASES, compact)) return DRUM_ID_ALIASES[compact];
+  return '';
+}

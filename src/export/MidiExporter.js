@@ -1,20 +1,9 @@
 import { DRUM_KITS } from '../instruments/SketchKit.js';
+import { canonicalDrumId, GM_DRUM_NOTES } from '../instruments/drumKits.js';
 import { meterToTimeSignature, quarterBpmForMeter, ticksPerBarForMeter } from '../engine/Meter.js';
 import { normalizeClipTimeScale } from '../engine/ClipTimeScale.js';
 
 const PPQ = 480;
-const DRUM_MIDI = {
-  kick: 36,
-  snare: 38,
-  clap: 39,
-  hihat: 42,
-  cymbal: 49,
-  tomlo: 45,
-  tommid: 47,
-  tomhi: 50,
-  rim: 37,
-  shaker: 82,
-};
 
 function writeAscii(text) {
   return [...text].map(ch => ch.charCodeAt(0));
@@ -87,8 +76,10 @@ function addMidiNoteEvents(events, note, startTick, channel, exportStats, timeSc
 
 function addDrumHitEvents(events, hit, startTick, exportStats, timeScale = 1) {
   if (hit.velocity === 0) return;
+  const pitch = GM_DRUM_NOTES[canonicalDrumId(hit.type)];
+  if (pitch === undefined) return;
   const scale = normalizeClipTimeScale(timeScale);
-  events.push(...noteEvents(startTick + (hit.startTick || 0) * scale, DRUM_MIDI[hit.type] || 38, Math.max(1, (PPQ / 8) * scale), hit.velocity, 9));
+  events.push(...noteEvents(startTick + (hit.startTick || 0) * scale, pitch, Math.max(1, (PPQ / 8) * scale), hit.velocity, 9));
   exportStats.renderedEvents += 1;
 }
 

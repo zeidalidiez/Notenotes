@@ -31,7 +31,7 @@ The `instrument` value is fixed per request — the user picked it before invoki
 
 `lengthBars` must match what the user requested (the system prompt states the value).
 
-`events[]` is sorted by `beat`. 1 to 256 entries.
+`events[]` has 1 to 256 entries. Prefer beat order; the app sorts before building the snippet.
 
 ## Events by instrument
 
@@ -57,7 +57,7 @@ Each instrument has exactly one valid event shape. Mismatched events are rejecte
 {
   beat: <number>,
   type: "noteOn",
-  midi: <integer>,             // 24 (C1) .. 96 (C7)
+  midi: <integer>,             // 24 (C1) .. 96 (C7); the piano description uses this same range
   durationBeats?: <number>,
   velocity?: <number>
 }
@@ -71,12 +71,12 @@ Free chromatic. Out-of-key notes are valid here. Tasteful key choices respect th
 {
   beat: <number>,
   type: "drumHit",
-  drum: <"kick"|"snare"|"clap"|"hihat"|"cymbal"|"tomLow"|"tomMid"|"tomHigh"|"rim"|"shaker">,
+  drum: <"kick"|"snare"|"clap"|"hihat"|"cymbal"|"tomlo"|"tommid"|"tomhi"|"rim"|"shaker">,
   velocity?: <number>
 }
 ```
 
-No pitch. Drum names are case-sensitive and must come from the enum above.
+No pitch. Use these ids; they are the same names Sketch Kit plays. Older camelCase names `tomLow`, `tomMid`, and `tomHigh` are accepted and stored as `tomlo`, `tommid`, and `tomhi`.
 
 ## Constraints
 
@@ -84,7 +84,7 @@ No pitch. Drum names are case-sensitive and must come from the enum above.
 - All beat positions are in beats from the start of the sequence. Beat 0 is bar 1, beat 1, the literal downbeat.
 - `durationBeats` must be at least 1/64 (0.0625) and at most 16 (two whole bars in 4/4).
 - `velocity` is 0 to 1; defaults are reasonable — prefer omitting unless you have a reason.
-- Sort events by `beat` ascending. Repeated beats are fine (chords on Scale Board, layered drum hits).
+- Prefer events sorted by `beat` ascending. Repeated beats are fine (chords on Scale Board, layered drum hits). The app sorts before building the snippet, so an unsorted list still plays in time.
 
 ## Style guidance
 

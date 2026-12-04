@@ -73,3 +73,15 @@ test('MIDI keeps solo filtering, note-off ordering and intentional zero velocity
   assert.equal(ons(single.tracks[0]).length, 2);
   assert.deepEqual(single.tracks[0].filter(event => event.tick === 480).map(event => event.status), [0x80, 0x90]);
 });
+
+test('drum MIDI uses General MIDI pitches and drops unknown drum names', async () => {
+  const { tracks } = await parseMidi(snippetToMidiBlob({
+    type: 'drum',
+    hits: [
+      { type: 'tomLow', startTick: 0, velocity: 0.8 },
+      { type: 'kick', startTick: 240, velocity: 0.8 },
+      { type: 'not-a-drum', startTick: 480, velocity: 0.8 },
+    ],
+  }));
+  assert.deepEqual(ons(tracks[0]).map(event => event.data[0]), [45, 36]);
+});

@@ -12,6 +12,7 @@
  * sequence safe to execute."
  */
 
+import { canonicalDrumId } from '../instruments/drumKits.js';
 import {
   AI_INSTRUMENTS,
   ALLOWED_LENGTHS_BARS,
@@ -154,7 +155,7 @@ function validateDrumHit(ev, where, errors) {
     errors.push(`${where}: drum must be a string; got ${JSON.stringify(ev.drum)}.`);
     return;
   }
-  if (!KIT_DRUMS.includes(ev.drum)) {
+  if (!canonicalDrumId(ev.drum)) {
     errors.push(`${where}: drum "${ev.drum}" is not a known kit voice (allowed: ${KIT_DRUMS.join(', ')}).`);
   }
   validateOptionalVelocity(ev, where, errors);

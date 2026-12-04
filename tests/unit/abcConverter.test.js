@@ -52,6 +52,20 @@ test('ABC splits sustained notes and rests at bars, ties notes, and retains frac
   assert.ok(Math.abs(total * 1920 - 3840) < 1e-8);
 });
 
+test('drum ABC uses the same General MIDI pitch as MIDI export', () => {
+  const abc = snippetToABC({
+    type: 'drum',
+    durationTicks: 960,
+    hits: [
+      { type: 'tomLow', startTick: 0, velocity: 0.8 },
+      { type: 'not-a-drum', startTick: 480, velocity: 0.8 },
+    ],
+  });
+  const body = abc.split('\n').at(-1);
+  assert.match(body, /A,,/);
+  assert.equal((body.match(/[A-Ga-g]/g) || []).length, 1);
+});
+
 test('ABC resets chromatic accidentals and supports the complete MIDI octave range', () => {
   const { abc } = score([61, 60, 0, 127].map((pitch, i) => ({ pitch, startTick: i * 480, durationTick: 480 })));
   assert.match(abc, /\^C2 =C2/);

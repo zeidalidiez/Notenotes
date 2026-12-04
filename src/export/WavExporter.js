@@ -1,4 +1,5 @@
 import { DRUM_KITS } from '../instruments/SketchKit.js';
+import { canonicalDrumId } from '../instruments/drumKits.js';
 import { PRESETS } from '../instruments/WebAudioSynth.js';
 import { adsrEnvelopeValueAt, envelopeSegmentProgress } from '../engine/EnvelopeCurves.js';
 import { applyMasterGlue } from '../engine/MasterGlue.js';
@@ -497,9 +498,10 @@ function renderHit(buffer, hit, startSec, secPerTick, kitId = 'classic', pan = 0
   const time = startSec + (hit.startTick ?? 0) * secPerTick;
   const velocity = hit.velocity ?? 0.8;
   const kit = DRUM_KITS[kitId] || DRUM_KITS.classic;
-  const params = kit.sounds?.[hit.type] || null;
-  if (hit.type === 'kick' || hit.type === 'tomlo' || hit.type === 'tommid' || hit.type === 'tomhi') renderKick(buffer, time, velocity, params, pan);
-  else renderNoiseHit(buffer, time, hit.type || 'snare', velocity, params, pan, random);
+  const drumId = canonicalDrumId(hit.type);
+  const params = kit.sounds?.[drumId] || null;
+  if (drumId === 'kick' || drumId === 'tomlo' || drumId === 'tommid' || drumId === 'tomhi') renderKick(buffer, time, velocity, params, pan);
+  else renderNoiseHit(buffer, time, drumId || hit.type || 'snare', velocity, params, pan, random);
 }
 
 function renderSnippetEvents(buffer, snippet, startSec, bpm, options = {}) {
@@ -912,11 +914,11 @@ export async function snippetToWavBlob(snippet, project = {}, options = {}) {
 
 export function debugRenderBuiltInPatchWav(presetId = 'chip_lead', options = {}) {
   const patch = PRESETS[presetId] || PRESETS.chip_lead;
-  const midi = options.midi || 60;
+  const midi = options.midi ?? 60;
   const durationSec = options.durationSec || 1.5;
   const traits = options.traits || {};
   const samples = ensureLength(null, durationSec + 2.2, normalizeStereoWidth(patch.stereoWidth || 0) > 0 || normalizeTrackPan(options.pan) !== 0);
-  renderPatchTone(samples, 0, durationSec, midi, options.velocity || 0.85, patch, options.pan || 0);
+  renderPatchTone(samples, 0, durationSec, midi, options.velocity ?? 0.85, patch, options.pan ?? 0);
   return encodeWav(applyToneTraits(samples, traits, exportRandom(options, { presetId, midi, durationSec })));
 }
 

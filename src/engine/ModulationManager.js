@@ -84,8 +84,14 @@ export class ModulationManager {
     const bendCents = this._pitchBend * 200;
     const t = this._now();
     for (const [, voice] of voices) {
-      if (voice.osc?.detune) {
-        try { voice.osc.detune.setTargetAtTime(bendCents, t, 0.02); } catch (e) {}
+      const oscillators = [
+        ...(voice.oscillators || []),
+        ...(voice.oscillators2 || []),
+        voice.osc,
+        voice.osc2,
+      ];
+      for (const osc of oscillators) {
+        try { osc?.detune?.setTargetAtTime(bendCents, t, 0.02); } catch (e) {}
       }
     }
   }

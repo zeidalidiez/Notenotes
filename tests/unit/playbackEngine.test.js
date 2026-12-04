@@ -123,20 +123,10 @@ test('scheduled noteOff fires after the note duration elapses', () => {
   assert.equal(offs, 1, 'note released once its duration (240 ticks) elapsed');
 });
 
-// --- BUG (intentionally red): recorded modulation is silently dropped on modern voices ---
-//
-// PlaybackEngine._applyModulation (src/engine/PlaybackEngine.js:483-506) reaches for
-// `voice.osc.detune` and `voice.filter.frequency`. But multi-oscillator voices —
-// which every modern/unison preset produces — store `oscillators[]`/`oscillators2[]`
-// and have NO `voice.osc` (src/instruments/WebAudioSynth.js:611). `voice.osc` is
-// undefined, `.detune` throws, and the surrounding `try/catch (e) { /* ignore */ }`
-// swallows it. So the documented "recorded modulation rides on clips" feature does
-// nothing on any modern instrument.
-//
-// This test asserts the modulation DID reach the oscillators. It is red until
-// PlaybackEngine applies modulation against the real voice structure.
+// Modern and unison voices store oscillators[] / oscillators2[], not voice.osc.
+// Recorded pitch bend has to reach those oscillator arrays.
 
-test('BUG: recorded modulation reaches a modern voice oscillators (currently swallowed)', () => {
+test('recorded modulation reaches modern voice oscillators', () => {
   const ctx = freshEngine();
   const transport = makeFakeTransport({ ticksPerBar: 1920 });
   const project = midiTrackProject({
@@ -162,8 +152,7 @@ test('BUG: recorded modulation reaches a modern voice oscillators (currently swa
     .reduce((n, o) => n + o.detune.automation.filter(a => a.op === 'setTargetAtTime').length, 0);
   assert.ok(
     detuneWrites > 0,
-    'modulation should write detune on the voice oscillators, but _applyModulation reached ' +
-    'voice.osc (undefined) and the throw was swallowed — modulation never applied'
+    'modulation should write detune on the voice oscillators'
   );
 });
 

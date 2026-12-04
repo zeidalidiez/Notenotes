@@ -1,3 +1,5 @@
+import { SOUNDS } from '../instruments/drumKits.js';
+
 /**
  * sequence-schema — The shape an AI emits when seeding a snippet.
  *
@@ -31,7 +33,7 @@ export const AI_INSTRUMENTS = Object.freeze({
     id: 'piano',
     label: 'Micro Piano',
     eventType: 'noteOn',
-    description: 'Chromatic keyboard. Use raw MIDI numbers (0-127). Free to play any pitch including out-of-key.',
+    description: 'Chromatic keyboard. Use MIDI note numbers from 24 (C1) to 96 (C7). Middle C is 60. Out-of-key notes are allowed.',
   },
   kit: {
     id: 'kit',
@@ -43,20 +45,11 @@ export const AI_INSTRUMENTS = Object.freeze({
 
 /**
  * The canonical drum names the kit understands. Anything else gets rejected
- * by the validator. Matches the SketchKit's SOUNDS list.
+ * by the validator. These ids match SketchKit (`tomlo`, not `tomLow`).
+ * The validator still accepts the older camelCase tom names and the executor
+ * normalizes them before playback or export.
  */
-export const KIT_DRUMS = Object.freeze([
-  'kick',
-  'snare',
-  'clap',
-  'hihat',
-  'cymbal',
-  'tomLow',
-  'tomMid',
-  'tomHigh',
-  'rim',
-  'shaker',
-]);
+export const KIT_DRUMS = Object.freeze(SOUNDS.map(sound => sound.id));
 
 export const ALLOWED_LENGTHS_BARS = Object.freeze([1, 2, 4, 8]);
 export const MAX_EVENTS_PER_SEQUENCE = 256;
@@ -132,7 +125,7 @@ export function getSequenceSchemaForInstrument(instrumentId) {
         type: { const: 'drumHit', description: 'Always "drumHit" for the kit.' },
         drum: {
           type: 'string',
-          description: `One of: ${KIT_DRUMS.join(', ')}. Names are case-sensitive.`,
+          description: `One of: ${KIT_DRUMS.join(', ')}.`,
           enum: [...KIT_DRUMS],
         },
         velocity: { type: 'number', description: 'Hit hardness 0-1, default 1.', minimum: 0, maximum: 1 },

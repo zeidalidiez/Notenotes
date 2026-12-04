@@ -59,22 +59,9 @@ test('rapid sample triggers all dispose once the clock passes their durations', 
   assert.equal(synth._voices.size, 0);
 });
 
-// --- CRASH REPRO (intentionally red): the node-pileup the code comments fear ---
-//
-// "Windows Chrome crashes when sample pads are hit too fast." These two tests
-// pin the actual defect: during a rapid burst, the number of *concurrently live*
-// AudioBufferSourceNodes is NOT bounded by the polyphony cap. _voices stays at or
-// below MAX_VOICES (8), giving a false sense of safety, but every retrigger
-// schedules the previous source's stop() in the FUTURE (now + release + 0.1),
-// so the audio renderer keeps hundreds of sources live simultaneously — which is
-// exactly what exhausts the tab.
-//
-// Suspected defect: WebAudioSynth.noteOn sample path (src/instruments/WebAudioSynth.js:499-565)
-// + noteOff scheduling a future stop (src/instruments/WebAudioSynth.js:651-652).
-// The polyphony guard caps the _voices MAP, not concurrently-live nodes.
-//
-// Do NOT weaken these assertions to make them pass. They are red on purpose and
-// turn green only when the sample path bounds live node count under burst.
+// Sample bursts must keep concurrently live BufferSources within MAX_VOICES.
+// Scheduling each previous source to stop in the future used to leave hundreds
+// of nodes alive and crash Chrome tabs. These assertions fail if that pileup returns.
 
 const VOICE_CAP = 8; // MAX_VOICES in WebAudioSynth.js
 

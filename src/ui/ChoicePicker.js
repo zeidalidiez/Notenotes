@@ -42,7 +42,7 @@ export class ChoicePicker {
 
   open(anchor) {
     this.close();
-    this._previousFocus = document.activeElement;
+    this._previousFocus = anchor?.focus ? anchor : document.activeElement;
     this._app = document.getElementById('app');
     this._appWasInert = this._app?.hasAttribute('inert') || false;
 
@@ -102,7 +102,8 @@ export class ChoicePicker {
       .filter(group => group.items.length);
   }
 
-  _render({ focusSearch = false } = {}) {
+  _render(options = {}) {
+    const { focusSearch = false } = options;
     if (!this.el) return;
     const visibleGroups = this._visibleGroups();
     if (!visibleGroups.some(group => group.id === this._activeGroupId)) {
@@ -142,13 +143,17 @@ export class ChoicePicker {
         nextSearch?.focus();
         nextSearch?.setSelectionRange?.(nextSearch.value.length, nextSearch.value.length);
       });
+    } else if (options.focusGroup) {
+      requestAnimationFrame(() => {
+        this.el?.querySelector('.choice-picker__group-tab.is-active')?.focus();
+      });
     }
 
     this.el.querySelectorAll('.choice-picker__group-tab').forEach(button => {
       this._bindTap(button, () => {
         this._activeGroupId = button.dataset.groupId;
         this._query = '';
-        this._render();
+        this._render({ focusGroup: true });
       });
     });
 
@@ -222,7 +227,13 @@ export class ChoicePicker {
     }
     if (event.key !== 'Tab' || !this.el) return;
     const elements = focusableElements(this.el);
+    if (!elements.length) return;
     const index = elements.indexOf(document.activeElement);
+    if (index < 0) {
+      event.preventDefault();
+      elements[event.shiftKey ? elements.length - 1 : 0]?.focus();
+      return;
+    }
     if (event.shiftKey ? index <= 0 : index === elements.length - 1) {
       event.preventDefault();
       elements[event.shiftKey ? elements.length - 1 : 0]?.focus();

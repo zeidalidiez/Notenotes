@@ -184,10 +184,64 @@ test('audio assets are ready before playback and Stop cancels the running source
 async function revealControl(page, selector) {
   const target = page.locator(selector);
   if (await target.isVisible()) return target;
-  await page.locator('#tb-more-btn').click();
+  const more = page.locator('#tb-more-btn');
+  if (await more.isVisible()) await more.click();
   await expect(target).toBeVisible();
   return target;
 }
+
+test('pointer opens return focus to the clicked control', async ({ page }) => {
+  const bpm = page.locator('#bpm-button');
+  if (await bpm.isVisible()) {
+    await page.locator('#record-first-idea').focus();
+    await bpm.click();
+    await expect(page.locator('#bpm-modal-input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(bpm).toBeFocused();
+  }
+
+  const scale = await revealControl(page, '#project-scale-picker');
+  await page.locator('#record-first-idea').focus();
+  await scale.click();
+  await expect(page.locator('.choice-picker__search')).toBeFocused();
+  const tabs = page.locator('.choice-picker__group-tab');
+  await expect(tabs.first()).toBeVisible();
+  if (await tabs.count() > 1) {
+    await tabs.nth(1).click();
+    await expect(tabs.nth(1)).toBeFocused();
+  }
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.choice-picker__search')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(scale).toBeFocused();
+
+  const suggest = await revealControl(page, '#chord-suggest-button');
+  await page.locator('#record-first-idea').focus();
+  await suggest.click();
+  await expect(page.locator('#suggest-close')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(suggest).toBeFocused();
+});
+
+test('Fit Rhythm returns focus after Preview and Apply', async ({ page }) => {
+  await page.locator('#record-first-idea').click();
+  await page.keyboard.down('1');
+  await page.waitForFunction(() => window.__notenotes.transport.currentRawTick >= 240);
+  await page.keyboard.up('1');
+  await page.locator('#btn-stop').click();
+  await page.locator('#tab-pianoroll').click();
+  await page.locator('.edit-browser__item').press('Enter');
+  const fit = page.locator('#edit-rhythm-fit-btn');
+  await fit.focus();
+  await fit.press('Enter');
+  await page.locator('#rhythm-fit-preview').click();
+  await page.keyboard.press('Escape');
+  await expect(fit).toBeFocused();
+  await fit.press('Enter');
+  await page.locator('#rhythm-fit-apply').click();
+  await expect(fit).toBeFocused();
+});
 
 test('dialogs keep focus inside and give it back to the opener', async ({ page }) => {
   const bpm = page.locator('#bpm-button');

@@ -76,6 +76,27 @@ test('mountModal hides the app, focuses the requested control, and restores the 
   assert.equal(overlay.isConnected, false);
 });
 
+test('mountModal returns focus to an explicit opener when the previous element is gone', (t) => {
+  const app = element();
+  const stale = element();
+  stale.isConnected = false;
+  const opener = element();
+  const overlay = element();
+  document.activeElement = stale;
+  const originalGetElementById = document.getElementById;
+  document.getElementById = (id) => id === 'app' ? app : null;
+  t.after(() => {
+    document.getElementById = originalGetElementById;
+    document.activeElement = null;
+  });
+
+  const teardown = mountModal(overlay, { returnFocus: opener });
+  teardown();
+
+  assert.equal(opener.focusCount, 1);
+  assert.equal(stale.focusCount, 0);
+});
+
 test('Escape dismisses a modal and a second teardown does not repeat it', (t) => {
   const app = element();
   const overlay = element();

@@ -1,9 +1,16 @@
 /** Keep low-latency pointer actions accessible to native keyboard/AT clicks. */
 export function onActivate(element, handler) {
   if (!element) return;
-  element.addEventListener('pointerdown', handler);
+  const activate = (event) => {
+    // pointerdown handlers often call preventDefault(), which blocks the
+    // browser from focusing the clicked control. Focus it first so dialogs
+    // can return there.
+    if (document.activeElement !== element) element.focus?.();
+    handler(event);
+  };
+  element.addEventListener('pointerdown', activate);
   element.addEventListener('click', event => {
-    if (event.detail === 0) handler(event);
+    if (event.detail === 0) activate(event);
   });
 }
 

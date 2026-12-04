@@ -243,12 +243,12 @@ export class TransportBar {
     });
     onActivate(this.el.querySelector('#bpm-button'), (e) => {
       e.preventDefault();
-      this._openBpmModal();
+      this._openBpmModal(e.currentTarget);
     });
     this.el.querySelector('#bpm-button')?.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      this._openBpmModal();
+      this._openBpmModal(e.currentTarget);
     });
     onActivate(this.el.querySelector('#bpm-tap-button'), (e) => {
       e.preventDefault();
@@ -401,7 +401,7 @@ export class TransportBar {
     return parsed ? parsed.degreeIndex : null;
   }
 
-  _openSuggestPopover() {
+  _openSuggestPopover(opener) {
     this._closeSuggestPopover();
     const suggestions = suggestNextChords(this._projectKey, {
       progression: this._projectProgression,
@@ -436,6 +436,7 @@ export class TransportBar {
     this._suggestTeardown = mountModal(overlay, {
       initialFocus: '#suggest-close',
       onDismiss: () => this._closeSuggestPopover(),
+      returnFocus: opener,
     });
 
     onActivate(overlay.querySelector('#suggest-close'), (e) => {
@@ -617,7 +618,7 @@ export class TransportBar {
     if (bpmButton) bpmButton.textContent = this.transport.bpm;
   }
 
-  _openBpmModal() {
+  _openBpmModal(opener) {
     this._closeBpmModal();
     let draft = this.transport.bpm;
     const overlay = document.createElement('div');
@@ -645,6 +646,7 @@ export class TransportBar {
     this._bpmModalTeardown = mountModal(overlay, {
       initialFocus: '#bpm-modal-input',
       onDismiss: () => this._closeBpmModal(),
+      returnFocus: opener,
     });
 
     const input = overlay.querySelector('#bpm-modal-input');

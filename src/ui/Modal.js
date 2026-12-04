@@ -5,10 +5,10 @@ import { focusableElements } from './InteractionState.js';
  * The returned function removes the dialog without running `onDismiss`.
  * Escape and a backdrop click run `onDismiss`, then tear the dialog down.
  * @param {HTMLElement} overlay
- * @param {{ initialFocus?: string, onDismiss?: () => void, closeOnBackdrop?: boolean }} [options]
+ * @param {{ initialFocus?: string, onDismiss?: () => void, closeOnBackdrop?: boolean, returnFocus?: Element | (() => Element | null | undefined) }} [options]
  * @returns {() => void}
  */
-export function mountModal(overlay, { initialFocus, onDismiss, closeOnBackdrop = true } = {}) {
+export function mountModal(overlay, { initialFocus, onDismiss, closeOnBackdrop = true, returnFocus } = {}) {
   const previousFocus = document.activeElement;
   const app = document.getElementById('app');
   const wasInert = app?.hasAttribute('inert');
@@ -20,7 +20,9 @@ export function mountModal(overlay, { initialFocus, onDismiss, closeOnBackdrop =
     tornDown = true;
     overlay.remove();
     if (!wasInert) app?.removeAttribute('inert');
-    if (previousFocus?.isConnected) previousFocus.focus?.();
+    const explicit = typeof returnFocus === 'function' ? returnFocus() : returnFocus;
+    const target = explicit?.isConnected ? explicit : previousFocus;
+    if (target?.isConnected) target.focus?.();
   };
   const dismiss = () => {
     onDismiss?.();

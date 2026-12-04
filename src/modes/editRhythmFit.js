@@ -106,6 +106,7 @@ export const EditRhythmFitMixin = {
     const teardown = mountModal(overlay, {
       initialFocus: '#rhythm-fit-target',
       onDismiss: restorePreview,
+      returnFocus: () => this.el?.querySelector('#edit-rhythm-fit-btn'),
     });
     const close = () => {
       restorePreview();

@@ -49,9 +49,10 @@ raga-inspired collections. Drum pads are rhythmic instruments and are not
 described as being "in key."
 
 Create includes Chip, Modern, and FM synth presets; four synthesized drum kits;
-ten compact CC0 sample instruments; friendly Tone controls; Height Velocity; Hold
-and Arpeggio modes; Step Play; degree colors; chord suggestions; and gamepad,
-computer-keyboard, and Web MIDI input.
+ten compact CC0 sample instruments; friendly Tone controls; Hold and Arpeggio
+modes; Step Play; degree colors; chord suggestions; and gamepad, computer-keyboard,
+and Web MIDI input. Height Velocity is optional: turn it on under Labs, or choose
+the velocity pad layout.
 
 Empty workspaces open in Create. Choose **Record your first idea**, then play a
 pad or key to start capturing. On phones, **More** holds key, meter, arming, and
@@ -105,8 +106,9 @@ video and GIF export are future work.
 - Export workspace or snippet-library JSON backups, including referenced audio.
 - Connect a local backup folder in supporting desktop browsers.
 - Export MIDI, WAV, ABC, or SVG sheet music where the source type supports it.
-- Use Tremor Filter, Dwell Play, Step Play, reduced-motion handling, accessible
-  palettes, and URL-enabled accessibility profiles.
+- Use Tremor Filter, Dwell Play, Step Play, reduced-motion handling, and
+  accessible palettes. A shared link can turn on Tremor Filter or Dwell Play
+  with `?tremor=1` or `?dwell=1`.
 - Enable developer diagnostics with `?debug=1`.
 
 The transport shows pending saves and offers **Retry save** if browser storage
@@ -155,8 +157,8 @@ install cleanly.
 | `Enter` | Stop and return to the loop start |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / redo |
 | `1`-`=`, `Q`-`]`, `A`-`'`, `Z`-`/` | Play the active Pads, Piano, or Kit surface |
-| `ArrowUp` / `ArrowDown` | Shift the active instrument octave |
-| `Delete` / `Backspace` | Delete the selected note or clip |
+| `ArrowUp` / `ArrowDown` | In Create, shift the active instrument octave |
+| `Delete` / `Backspace` | Delete the selected Inspect note or Canvas clip |
 | `Shift` + drag note edge | Resize a MIDI note in Inspect |
 
 When an instrument consumes a key as a playable note, it takes precedence over

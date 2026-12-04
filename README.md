@@ -114,9 +114,12 @@ video and GIF export are future work.
 The transport shows pending saves and offers **Retry save** if browser storage
 fails. Canvas MIDI exports preserve named tracks, pan, and volume, with separate
 melodic channels and channel 10 for drums. After 15 melodic tracks, MIDI channels
-are reused while track names remain separate. ABC and sheet output preserve
-chords, overlapping voices, and ties across bars; quantizing very fine free-play
-timing gives the clearest conventional notation.
+are reused while track names remain separate. ABC and sheet output follow the
+project key: the staff signature is that key, modes use their parent major
+signature, and notes outside the signature take sharps in C and sharp keys or
+flats in flat keys. They also preserve chords, overlapping voices, and ties
+across bars; quantizing very fine free-play timing gives the clearest
+conventional notation.
 
 Notenotes deliberately does not provide accounts, cloud sync, multitrack mixing
 depth, arbitrary effects racks, or a runtime plugin marketplace.

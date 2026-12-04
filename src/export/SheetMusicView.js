@@ -89,7 +89,8 @@ export class SheetMusicView {
     }
 
     const abc = snippetToABC(snippet, {
-      title: `${this.project?.name || 'Sketch'} - ${snippet.name || 'Snippet'}`
+      title: `${this.project?.name || 'Sketch'} - ${snippet.name || 'Snippet'}`,
+      musicalContext: this.project?.musicalContext,
     });
 
     // Render with abcjs

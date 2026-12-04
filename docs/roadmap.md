@@ -23,8 +23,6 @@ bounded user story and acceptance criteria.
   before adding more synthesis families.
 - Add focused parity tests for patch identity, velocity response, Tone, pan,
   channel count, and drum-kit behavior.
-- Make note spelling and ABC key output aware of project context instead of
-  always emitting sharp names under `K:C`.
 - Keep defaults, migrations, history, backup, sharing, Stage, and exports aligned
   whenever project or snippet state changes.
 

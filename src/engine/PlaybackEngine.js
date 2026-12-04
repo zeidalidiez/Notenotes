@@ -898,6 +898,10 @@ export class PlaybackEngine {
             voice.osc2,
           ];
           for (const osc of oscs) osc?.detune?.setTargetAtTime(detune, time, 0.02);
+          if (voice.playbackRateBase && voice.source?.playbackRate) {
+            const rate = voice.playbackRateBase * Math.pow(2, detune / 1200);
+            voice.source.playbackRate.setTargetAtTime(rate, time, 0.02);
+          }
           const modFreq = 400 + (pt.modulation / 2) * 7600;
           voice.filter?.frequency.setTargetAtTime(modFreq, time, 0.05);
         } catch (e) { /* ignore */ }

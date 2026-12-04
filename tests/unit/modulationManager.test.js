@@ -33,3 +33,22 @@ test('live pitch bend reaches every oscillator on a modern voice', () => {
     assert.equal(writes.at(-1)?.args[0], 100);
   }
 });
+
+test('live pitch bend retunes a sample voice from its base playback rate', () => {
+  freshEngine();
+  const playbackRate = {
+    automation: [],
+    setTargetAtTime(value, time, constant) {
+      this.automation.push({ value, time, constant });
+      return this;
+    },
+  };
+  const synth = {
+    _voices: new Map([[60, { playbackRateBase: 2, source: { playbackRate } }]]),
+  };
+
+  new ModulationManager(synth).setPitchBend(1);
+
+  const written = playbackRate.automation.at(-1).value;
+  assert.ok(Math.abs(written - 2 * Math.pow(2, 200 / 1200)) < 1e-9);
+});

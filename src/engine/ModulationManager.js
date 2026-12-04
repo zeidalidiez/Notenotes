@@ -93,6 +93,10 @@ export class ModulationManager {
       for (const osc of oscillators) {
         try { osc?.detune?.setTargetAtTime(bendCents, t, 0.02); } catch (e) {}
       }
+      if (voice.playbackRateBase && voice.source?.playbackRate) {
+        const rate = voice.playbackRateBase * Math.pow(2, bendCents / 1200);
+        try { voice.source.playbackRate.setTargetAtTime(rate, t, 0.02); } catch (e) {}
+      }
     }
   }
 

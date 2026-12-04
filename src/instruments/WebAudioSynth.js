@@ -94,8 +94,8 @@ const DEFAULT_PATCH = {
 export { PRESETS } from './synthPresets.js';
 
 export class WebAudioSynth {
-  constructor() {
-    this.engine = AudioEngine.getInstance();
+  constructor(engine = null) {
+    this.engine = engine || AudioEngine.getInstance();
     /** @type {GainNode|null} */
     this._output = null;
     /** Active voice map: midi note → voice object */
@@ -325,7 +325,8 @@ export class WebAudioSynth {
       if (!sampleBuffer) return;
       const source = ctx.createBufferSource();
       source.buffer = sampleBuffer;
-      source.playbackRate.setValueAtTime(Math.pow(2, (playMidi - sampleRoot) / 12), now);
+      const playbackRateBase = Math.pow(2, (playMidi - sampleRoot) / 12);
+      source.playbackRate.setValueAtTime(playbackRateBase, now);
 
       const filter = ctx.createBiquadFilter();
       filter.type = p.filter.type;
@@ -350,7 +351,10 @@ export class WebAudioSynth {
       }
       source.start(now);
 
-      const voice = { source, filter, env, midi, startTime: now, velocity, sample: true, envelope: { ...p.envelope } };
+      const voice = {
+        source, filter, env, midi, startTime: now, velocity, sample: true,
+        playbackRateBase, envelope: { ...p.envelope },
+      };
       this._voices.set(midi, voice);
       this._liveVoices.add(voice);
       this._voiceQueue.push(midi);

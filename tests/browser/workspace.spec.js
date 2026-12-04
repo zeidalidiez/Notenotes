@@ -180,3 +180,13 @@ test('audio assets are ready before playback and Stop cancels the running source
   await expect.poll(() => page.evaluate(() => window.__notenotes.playbackEngine._activeAudioSources.size)).toBe(0);
   expect(await page.evaluate(() => window.__notenotes.transport.state)).toBe('stopped');
 });
+
+test('live voices and wav export render the same phrase', async ({ page }) => {
+  const drift = await page.evaluate(async () => {
+    const { measureVoiceDrift } = await import('/Notenotes/src/engine/voiceParity.js');
+    return measureVoiceDrift();
+  });
+  expect(drift.peak).toBeGreaterThan(0.02);
+  expect(drift.bendChanges).toBe(true);
+  expect(drift.maxDrift).toBeLessThan(0.002);
+});

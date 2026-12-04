@@ -37,8 +37,8 @@ export function drumVelocityGain(value) {
 }
 
 export class SketchKit {
-  constructor(project) {
-    this.engine = AudioEngine.getInstance();
+  constructor(project, options = {}) {
+    this.engine = options.engine || AudioEngine.getInstance();
     this._project = project;
     this.el = null;
     this._output = null;
@@ -61,10 +61,12 @@ export class SketchKit {
     this._toneClickOutsideHandler = null;
     this._liveSources = new Set();
 
-    window.addEventListener('settings-pads-changed', () => {
-      if (this.el) this._refreshPads();
-    });
-    window.addEventListener('project-tone-presets-changed', () => this._refreshTonePresetControls());
+    if (!options.headless && typeof window !== 'undefined') {
+      window.addEventListener('settings-pads-changed', () => {
+        if (this.el) this._refreshPads();
+      });
+      window.addEventListener('project-tone-presets-changed', () => this._refreshTonePresetControls());
+    }
   }
 
   set project(p) {

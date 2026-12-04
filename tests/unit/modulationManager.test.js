@@ -30,8 +30,10 @@ test('live pitch bend reaches every oscillator on a modern voice', () => {
 
   for (const osc of oscillators) {
     const writes = osc.detune.automation.filter(entry => entry.op === 'setTargetAtTime');
-    assert.equal(writes.at(-1)?.args[0], 100);
+    assert.equal(writes.at(-1)?.args[0], osc._baseDetune + 100);
   }
+  const targets = oscillators.map(osc => osc.detune.value);
+  assert.ok(new Set(targets).size > 1, 'preset offsets survive the bend');
 });
 
 test('live pitch bend retunes a sample voice from its base playback rate', () => {

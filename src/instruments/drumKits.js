@@ -113,5 +113,6 @@ export function canonicalDrumId(name) {
   if (Object.prototype.hasOwnProperty.call(GM_DRUM_NOTES, name)) return name;
   const compact = name.replace(/[\s_-]/g, '').toLowerCase();
   if (Object.prototype.hasOwnProperty.call(GM_DRUM_NOTES, compact)) return compact;
-  return DRUM_ID_ALIASES[compact] || '';
+  if (Object.prototype.hasOwnProperty.call(DRUM_ID_ALIASES, compact)) return DRUM_ID_ALIASES[compact];
+  return '';
 }

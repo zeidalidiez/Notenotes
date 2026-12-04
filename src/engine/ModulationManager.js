@@ -4,6 +4,7 @@
  */
 
 import { AudioEngine } from './AudioEngine.js';
+import { applyVoiceBend } from './voiceBend.js';
 
 export class ModulationManager {
   constructor(synth) {
@@ -79,25 +80,7 @@ export class ModulationManager {
   }
 
   _applyBend() {
-    const voices = this._synth?._voices;
-    if (!voices || voices.size === 0) return;
-    const bendCents = this._pitchBend * 200;
-    const t = this._now();
-    for (const [, voice] of voices) {
-      const oscillators = [
-        ...(voice.oscillators || []),
-        ...(voice.oscillators2 || []),
-        voice.osc,
-        voice.osc2,
-      ];
-      for (const osc of oscillators) {
-        try { osc?.detune?.setTargetAtTime(bendCents, t, 0.02); } catch (e) {}
-      }
-      if (voice.playbackRateBase && voice.source?.playbackRate) {
-        const rate = voice.playbackRateBase * Math.pow(2, bendCents / 1200);
-        try { voice.source.playbackRate.setTargetAtTime(rate, t, 0.02); } catch (e) {}
-      }
-    }
+    applyVoiceBend(this._synth, this._pitchBend * 200, this._now());
   }
 
   _applyMod() {

@@ -41,3 +41,20 @@ test('unknown drum names are rejected', () => {
   }, context);
   assert.equal(result.valid, false);
 });
+
+test('inherited object keys are not drum ids', () => {
+  for (const drum of ['constructor', 'toString', '__proto__']) {
+    const result = validateSequence({
+      instrument: 'kit',
+      lengthBars: 1,
+      events: [{ beat: 0, type: 'drumHit', drum }],
+    }, context);
+    assert.equal(result.valid, false, drum);
+    const snippet = buildSnippetFromSequence({
+      instrument: 'kit',
+      lengthBars: 1,
+      events: [{ beat: 0, type: 'drumHit', drum }],
+    }, { transport });
+    assert.equal(snippet.hits[0].type, drum);
+  }
+});

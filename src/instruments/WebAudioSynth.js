@@ -18,6 +18,7 @@ import { normalizeStereoWidth, panForVoice } from '../engine/StereoWidth.js';
 import { adsrEnvelopeValueAt, createAttackDecayCurve } from '../engine/EnvelopeCurves.js';
 import { pickZone, playableMidi } from './sampleZone.js';
 import { humanize } from '../engine/Humanize.js';
+import { applyBendToVoice } from '../engine/voiceBend.js';
 
 /** Maximum simultaneous voices */
 const MAX_VOICES = 8;
@@ -106,6 +107,8 @@ export class WebAudioSynth {
     this._voiceQueue = [];
     /** Live sample sources in trigger order; hard-bounds concurrent BufferSource nodes */
     this._liveSampleSources = [];
+    /** Cents added on top of each voice's own tuning. New notes read this at noteOn. */
+    this._bendCents = 0;
     /** Current patch */
     this.patch = { ...DEFAULT_PATCH };
     this.soundTraits = defaultSoundTraits();
@@ -255,7 +258,9 @@ export class WebAudioSynth {
       const spreadOffset = voices === 1 ? 0 : ((i / (voices - 1)) - 0.5) * spread;
       osc.type = oscPatch.type || this.patch.oscillator.type;
       osc.frequency.setValueAtTime(midiToFreq(midi), now);
-      osc.detune.setValueAtTime((oscPatch.detune || 0) + spreadOffset + extraDetune, now);
+      const baseDetune = (oscPatch.detune || 0) + spreadOffset + extraDetune;
+      osc.detune.setValueAtTime(baseDetune, now);
+      osc._baseDetune = baseDetune;
       gain.gain.setValueAtTime((gainAmount ?? 1) / voices, now);
       osc.connect(gain);
       if (panner) {
@@ -377,10 +382,10 @@ export class WebAudioSynth {
         this._disposeVoiceNodes(voice);
       }, { once: true });
 
-      if (p.playbackMode === 'oneShot') {
-        const stopAt = now + (sampleBuffer.duration / source.playbackRate.value) + 0.05;
-        try { source.stop(stopAt); } catch (_) {}
-      }
+      // A one-shot ends when its buffer is consumed. A fixed stop taken from the
+      // rate at noteOn would cut the tail after a downward bend, and a scheduled
+      // stop cannot be moved later.
+      this._bendNewVoice(voice, now);
       return;
     }
 
@@ -400,11 +405,15 @@ export class WebAudioSynth {
       const carrier = ctx.createOscillator();
       carrier.type = p.oscillator.type === 'custom' ? 'sine' : (p.oscillator.type || 'sine');
       carrier.frequency.setValueAtTime(carrierFreq, now);
-      carrier.detune.setValueAtTime((p.oscillator.detune || 0), now);
+      const carrierDetune = p.oscillator.detune || 0;
+      carrier.detune.setValueAtTime(carrierDetune, now);
+      carrier._baseDetune = carrierDetune;
 
       const mod = ctx.createOscillator();
       mod.type = 'sine';
       mod.frequency.setValueAtTime(modFreq, now);
+      mod.detune.setValueAtTime(0, now);
+      mod._baseDetune = 0;
       const modGain = ctx.createGain();
       const peakDev = index * modFreq; // peak carrier-frequency deviation (Hz)
       modGain.gain.setValueAtTime(peakDev, now);
@@ -451,6 +460,7 @@ export class WebAudioSynth {
         }
         this._disposeVoiceNodes(voice);
       }, { once: true });
+      this._bendNewVoice(voice, now);
       return;
     }
 
@@ -518,6 +528,13 @@ export class WebAudioSynth {
         this._disposeVoiceNodes(voice);
       }, { once: true });
     }
+    this._bendNewVoice(voice, now);
+  }
+
+  /** Pitch a voice that started while a bend was already held. */
+  _bendNewVoice(voice, now) {
+    if (!this._bendCents) return;
+    applyBendToVoice(voice, this._bendCents, now);
   }
 
   /**

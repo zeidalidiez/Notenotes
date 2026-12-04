@@ -17,6 +17,7 @@ import {
   resolveInstrumentDefinition,
 } from './InstrumentRegistry.js';
 import { loadSampleInstrument, loadedSampleInstrument } from '../instruments/SamplePack.js';
+import { applyVoiceBend } from './voiceBend.js';
 
 function normalizeTrackVolume(value, fallback = 1) {
   const numeric = Number(value);
@@ -874,38 +875,26 @@ export class PlaybackEngine {
   }
 
   _applyModulation(snippet, synth, localTick, clipKey, audioTime = null) {
-    if (!synth?._voices || !snippet.modulation) return;
+    if (!synth || !snippet.modulation?.length) return;
     const key = clipKey || snippet.id;
-    let idx = this._lastModIdx.get(key) || 0;
+    let idx = this._lastModIdx.get(key) ?? 0;
     const mod = snippet.modulation;
 
-    while (idx < mod.length && mod[idx].tick <= localTick) {
-      idx++;
-    }
+    while (idx < mod.length && mod[idx].tick <= localTick) idx++;
     idx = Math.max(0, idx - 1);
+    if (idx >= mod.length) return;
 
-    if (idx < mod.length && idx !== this._lastModIdx.get(key)) {
-      this._lastModIdx.set(key, idx);
-      const pt = mod[idx];
-      for (const [, voice] of synth._voices) {
-        try {
-          const time = audioTime ?? this._engine.ctx.currentTime;
-          const detune = pt.pitchBend * 200;
-          const oscs = [
-            ...(voice.oscillators || []),
-            ...(voice.oscillators2 || []),
-            voice.osc,
-            voice.osc2,
-          ];
-          for (const osc of oscs) osc?.detune?.setTargetAtTime(detune, time, 0.02);
-          if (voice.playbackRateBase && voice.source?.playbackRate) {
-            const rate = voice.playbackRateBase * Math.pow(2, detune / 1200);
-            voice.source.playbackRate.setTargetAtTime(rate, time, 0.02);
-          }
-          const modFreq = 400 + (pt.modulation / 2) * 7600;
-          voice.filter?.frequency.setTargetAtTime(modFreq, time, 0.05);
-        } catch (e) { /* ignore */ }
-      }
+    const pt = mod[idx];
+    const detune = (Number(pt.pitchBend) || 0) * 200;
+    // Notes that start before the next bend point read this on noteOn.
+    synth._bendCents = detune;
+    if (idx === this._lastModIdx.get(key)) return;
+    this._lastModIdx.set(key, idx);
+    const time = audioTime ?? this._engine.ctx.currentTime;
+    applyVoiceBend(synth, detune, time);
+    const modFreq = 400 + ((Number(pt.modulation) || 0) / 2) * 7600;
+    for (const voice of synth._voices?.values() || []) {
+      try { voice.filter?.frequency.setTargetAtTime(modFreq, time, 0.05); } catch (_) { /* node already stopped */ }
     }
   }
 

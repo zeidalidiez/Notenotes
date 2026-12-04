@@ -13,6 +13,7 @@ import { icon } from '../ui/icons.js';
 import { performanceKeyLabel } from '../ui/PerformanceKeys.js';
 import { createDrumNoiseState, shapedDrumNoiseSample } from '../engine/DrumSynthesis.js';
 import { drumHumanize } from '../engine/Humanize.js';
+import { rendersOffline, stopAfterSilence } from '../engine/sourceStop.js';
 import { HEIGHT_VELOCITY_ZONES, velocityFromPointer } from '../engine/HeightVelocity.js';
 import { DRUM_KITS, SOUNDS, GM_DRUM_NOTES } from './drumKits.js';
 import './heightVelocity.css';
@@ -37,8 +38,8 @@ export function drumVelocityGain(value) {
 }
 
 export class SketchKit {
-  constructor(project) {
-    this.engine = AudioEngine.getInstance();
+  constructor(project, options = {}) {
+    this.engine = options.engine || AudioEngine.getInstance();
     this._project = project;
     this.el = null;
     this._output = null;
@@ -60,11 +61,14 @@ export class SketchKit {
     this._dwellTimers = new Map();
     this._toneClickOutsideHandler = null;
     this._liveSources = new Set();
+    this._random = Math.random;
 
-    window.addEventListener('settings-pads-changed', () => {
-      if (this.el) this._refreshPads();
-    });
-    window.addEventListener('project-tone-presets-changed', () => this._refreshTonePresetControls());
+    if (!options.headless && typeof window !== 'undefined') {
+      window.addEventListener('settings-pads-changed', () => {
+        if (this.el) this._refreshPads();
+      });
+      window.addEventListener('project-tone-presets-changed', () => this._refreshTonePresetControls());
+    }
   }
 
   set project(p) {
@@ -81,6 +85,10 @@ export class SketchKit {
   }
 
   get _activeKit() { return DRUM_KITS[this._kitId] || DRUM_KITS.classic; }
+
+  _rng() {
+    return (this._random || Math.random)();
+  }
   get selectedKitId() { return this._kitId; }
 
   setHitCallback(onHit) { this._onHit = onHit; }
@@ -351,18 +359,20 @@ export class SketchKit {
     }
   }
 
-  _startSource(source, startAt, stopAt = null) {
+  _startSource(source, startAt, stopAt = null, gainParam = null) {
     this._liveSources.add(source);
     source.addEventListener?.('ended', () => {
       this._liveSources.delete(source);
       try { source.disconnect(); } catch (_) {}
     }, { once: true });
     source.start(startAt);
-    if (stopAt !== null) source.stop(stopAt);
+    if (stopAt !== null) {
+      stopAfterSilence(gainParam, source, stopAt, this.engine.ctx?.sampleRate, rendersOffline(this.engine.ctx));
+    }
   }
 
   _synthTone(ctx, t, p, velocity = 0.8) {
-    const h = drumHumanize();
+    const h = drumHumanize(this._rng.bind(this));
     const decay = p.decay * h.decayMul, vol = p.vol * h.gainMul * drumVelocityGain(velocity);
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = p.osc;
@@ -371,19 +381,19 @@ export class SketchKit {
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + decay);
     o.connect(g); g.connect(this._drumOutput());
-    this._startSource(o, t, t + decay);
+    this._startSource(o, t, t + decay, g.gain);
     if (p.clicks) {
       const cO = ctx.createOscillator(), cG = ctx.createGain();
-      cO.type = 'square'; cO.frequency.value = 700 + Math.random() * 220;
+      cO.type = 'square'; cO.frequency.value = 700 + this._rng() * 220;
       cG.gain.setValueAtTime(vol * 0.4, t);
       cG.gain.exponentialRampToValueAtTime(0.001, t + 0.01);
       cO.connect(cG); cG.connect(this._drumOutput());
-      this._startSource(cO, t, t + 0.01);
+      this._startSource(cO, t, t + 0.01, cG.gain);
     }
   }
 
   _synthSnare(ctx, t, p, velocity = 0.8) {
-    const h = drumHumanize();
+    const h = drumHumanize(this._rng.bind(this));
     const vol = p.vol * h.gainMul * drumVelocityGain(velocity);
     const noiselen = p.noiseDecay * h.decayMul;
     const buf = this._drumNoiseBuffer(ctx, noiselen, 'snare');
@@ -398,14 +408,14 @@ export class SketchKit {
     o.frequency.exponentialRampToValueAtTime(p.bodyFreq * h.freqMul * 0.4, t + p.bodyDecay * 0.5);
     const bg = ctx.createGain(); bg.gain.setValueAtTime(vol * 0.7, t);
     bg.gain.exponentialRampToValueAtTime(0.001, t + p.bodyDecay);
-    o.connect(bg); bg.connect(this._drumOutput()); this._startSource(o, t, t + p.bodyDecay);
+    o.connect(bg); bg.connect(this._drumOutput()); this._startSource(o, t, t + p.bodyDecay, bg.gain);
   }
 
   _synthClap(ctx, t, p, velocity = 0.8) {
-    const h = drumHumanize();
+    const h = drumHumanize(this._rng.bind(this));
     const vol = p.vol * h.gainMul * drumVelocityGain(velocity);
     for (let i = 0; i < 3; i++) {
-      const off = t + i * 0.012 + Math.random() * 0.003; // slight irregular burst spacing
+      const off = t + i * 0.012 + this._rng() * 0.003; // slight irregular burst spacing
       const buf = this._drumNoiseBuffer(ctx, 0.04, 'clap');
       const n = ctx.createBufferSource(); n.buffer = buf;
       const f = ctx.createBiquadFilter(); f.type = 'bandpass';
@@ -417,7 +427,7 @@ export class SketchKit {
   }
 
   _synthHiHat(ctx, t, p, long, velocity = 0.8) {
-    const h = drumHumanize();
+    const h = drumHumanize(this._rng.bind(this));
     const dur = (long ? p.decay : (p.decay || 0.06)) * h.decayMul;
     const vol = p.vol * h.gainMul * drumVelocityGain(velocity);
     const stopAt = t + dur + 0.02;
@@ -435,8 +445,8 @@ export class SketchKit {
     const ratios = [2, 3, 4.16, 5.43, 6.79, 8.21];
     for (const r of ratios) {
       const o = ctx.createOscillator(); o.type = 'square';
-      o.frequency.value = base * r * (0.99 + Math.random() * 0.02);
-      o.connect(bp); this._startSource(o, t, stopAt);
+      o.frequency.value = base * r * (0.99 + this._rng() * 0.02);
+      o.connect(bp); this._startSource(o, t, stopAt, mg.gain);
     }
     bp.connect(hp); hp.connect(mg); mg.connect(this._drumOutput());
 
@@ -451,7 +461,7 @@ export class SketchKit {
   }
 
   _synthRim(ctx, t, p, velocity = 0.8) {
-    const h = drumHumanize();
+    const h = drumHumanize(this._rng.bind(this));
     const vol = p.vol * h.gainMul * drumVelocityGain(velocity);
     const noiselen = p.noiseDecay;
     const buf = this._drumNoiseBuffer(ctx, noiselen, 'rim');
@@ -467,11 +477,11 @@ export class SketchKit {
     o.frequency.exponentialRampToValueAtTime(p.rimFreq * h.freqMul * 0.25, t + p.rimDecay);
     const rg = ctx.createGain(); rg.gain.setValueAtTime(vol * 0.5, t);
     rg.gain.exponentialRampToValueAtTime(0.001, t + p.rimDecay * 2);
-    o.connect(rg); rg.connect(this._drumOutput()); this._startSource(o, t, t + p.rimDecay * 2);
+    o.connect(rg); rg.connect(this._drumOutput()); this._startSource(o, t, t + p.rimDecay * 2, rg.gain);
   }
 
   _synthShaker(ctx, t, p, velocity = 0.8) {
-    const h = drumHumanize();
+    const h = drumHumanize(this._rng.bind(this));
     const vol = p.vol * h.gainMul * drumVelocityGain(velocity), dur = p.decay, steps = p.steps;
     for (let i = 0; i < steps; i++) {
       const off = t + i * (dur / steps);
@@ -503,7 +513,7 @@ export class SketchKit {
     const data = buf.getChannelData(0);
     const state = createDrumNoiseState();
     for (let i = 0; i < length; i++) {
-      data[i] = shapedDrumNoiseSample(kind, Math.random() * 2 - 1, state, i / ctx.sampleRate);
+      data[i] = shapedDrumNoiseSample(kind, this._rng() * 2 - 1, state, i / ctx.sampleRate);
     }
     return buf;
   }
@@ -970,7 +980,7 @@ export class SketchKit {
           continue;
         }
         const t = i / length;
-        const noise = Math.random() * 2 - 1;
+        const noise = this._rng() * 2 - 1;
         low = low * 0.82 + noise * 0.18;
         const bright = noise * Math.max(0, 1 - t * 2.2);
         const tail = low * Math.pow(1 - t, decay);
@@ -992,7 +1002,7 @@ export class SketchKit {
     const data = buffer.getChannelData(0);
     let last = 0;
     for (let i = 0; i < length; i++) {
-      last = last * 0.5 + (Math.random() * 2 - 1) * 0.5;
+      last = last * 0.5 + (this._rng() * 2 - 1) * 0.5;
       data[i] = last;
     }
     const source = ctx.createBufferSource();

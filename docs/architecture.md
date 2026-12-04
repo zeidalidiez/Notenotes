@@ -74,9 +74,11 @@ input stays with the owning instrument. Once an event becomes a note or drum hit
 its pitch, timing, and velocity should survive recording, playback, Stage, and the
 relevant export formats.
 
-Live synthesis and offline WAV rendering are separate implementations. Any new
-patch type or sound-shaping behavior needs an explicit export-parity decision and,
-normally, a matching `WavExporter` path.
+Live synthesis and offline WAV rendering share the instrument voice graph.
+`WebAudioSynth` and `SketchKit` build voices against a BaseAudioContext.
+Playback supplies an AudioContext; WAV export supplies an OfflineAudioContext
+and encodes the rendered buffer. Recorded audio clips are mixed as PCM, and
+the WAV file still runs the master glue and peak safety stage after the voices.
 
 ## Testing changes
 

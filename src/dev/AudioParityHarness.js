@@ -20,8 +20,8 @@ export function blobUrl(blob) {
   return URL.createObjectURL(blob);
 }
 
-export function playPatch(presetId = 'chip_lead', options = {}) {
-  const url = blobUrl(renderPatch(presetId, options));
+export async function playPatch(presetId = 'chip_lead', options = {}) {
+  const url = blobUrl(await renderPatch(presetId, options));
   const audio = new Audio(url);
   audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
   audio.play();

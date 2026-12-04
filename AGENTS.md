@@ -79,9 +79,11 @@ Web Audio initialization and resume must remain inside a user gesture. Preserve
 the iOS media-route primer and do not turn that temporary permission path into
 recording.
 
-Live synthesis and offline WAV rendering are separate implementations today.
-Any new patch, drum behavior, Tone control, velocity rule, or channel behavior
-needs an explicit live/offline parity decision and regression coverage.
+Live synthesis and offline WAV rendering share one voice graph. Playback uses
+an AudioContext; WAV export schedules the same instruments into an
+OfflineAudioContext. Recorded audio clips are mixed as PCM. Any new patch,
+drum behavior, Tone control, velocity rule, or bend behavior belongs in that
+shared graph, with regression coverage for live/export drift.
 
 ## Input, UI, and accessibility
 

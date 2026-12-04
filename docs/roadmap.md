@@ -19,10 +19,9 @@ bounded user story and acceptance criteria.
 
 ## Then: reduce cross-surface drift
 
-- Establish a clearer contract between live synthesis and offline WAV rendering
-  before adding more synthesis families.
-- Add focused parity tests for patch identity, velocity response, Tone, pan,
-  channel count, and drum-kit behavior.
+- Keep new patch, drum, sample, and bend behavior on the shared live/offline
+  voice graph. Recorded audio clips stay PCM mixes, and the WAV master stage
+  still applies glue and peak safety after the voice render.
 - Make note spelling and ABC key output aware of project context instead of
   always emitting sharp names under `K:C`.
 - Keep defaults, migrations, history, backup, sharing, Stage, and exports aligned

@@ -3,11 +3,11 @@
  * (pattern model, rendering, event binding, the step-editor modal).
  *
  * Split out of ScaleBoard for size and composed back via Object.assign.
- * Bodies unchanged.
  */
 
 import { getScaleNotes, midiToNoteName, SCALES } from '../engine/MusicTheory.js';
 import { icon } from '../ui/icons.js';
+import { mountModal } from '../ui/Modal.js';
 import { showToast } from '../ui/Toast.js';
 
 export const STEP_PLAY_DEFAULT_OCTAVE = 4;
@@ -273,21 +273,22 @@ export const ScaleBoardStepPlayMixin = {
     const overlay = document.createElement('div');
     overlay.className = 'step-editor-backdrop';
     overlay.innerHTML = this._renderStepEditor();
-    document.body.appendChild(overlay);
     this._stepEditorOverlay = overlay;
+    this._stepEditorTeardown = mountModal(overlay, {
+      initialFocus: '#step-editor-cancel',
+      onDismiss: () => this._closeStepEditor(),
+    });
     this._bindStepEditorEvents();
   },
 
   _closeStepEditor() {
-    if (this._stepEditorKeyHandler) {
-      document.removeEventListener('keydown', this._stepEditorKeyHandler, true);
-      this._stepEditorKeyHandler = null;
-    }
-    this._stepEditorOverlay?.remove();
+    const teardown = this._stepEditorTeardown;
+    this._stepEditorTeardown = null;
     this._stepEditorOverlay = null;
     this._stepEditorSequence = [];
     this._stepEditorAltTarget = null;
     this._stepEditorUndoStack = [];
+    teardown?.();
   },
 
   _renderStepEditor() {
@@ -403,14 +404,6 @@ export const ScaleBoardStepPlayMixin = {
       overlay.querySelector('#step-editor-notes').innerHTML = this._renderStepEditorNotes();
       this._bindStepEditorNoteEvents();
     });
-    const esc = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        this._closeStepEditor();
-      }
-    };
-    this._stepEditorKeyHandler = esc;
-    document.addEventListener('keydown', this._stepEditorKeyHandler, true);
     this._bindStepEditorNoteEvents();
     this._bindStepEditorRemoveEvents();
     this._syncStepEditorUndoButton();

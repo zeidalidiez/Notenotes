@@ -1,6 +1,7 @@
 import './stage.css';
 import { StageDrawViewsMixin } from './stageDrawViews.js';
 import { icon } from '../ui/icons.js';
+import { mountModal } from '../ui/Modal.js';
 import { clamp, rgba, normalizeEvent } from './stageDrawUtils.js';
 import { STAGE_CANVAS_TRACK_LIMIT, STAGE_LIVE_LANE_LIMIT } from './StageModel.js';
 import { stageBlur, stageRenderQuality, stageTrailMs } from './StageRenderQuality.js';
@@ -44,6 +45,10 @@ export class CanvasStageRenderer {
     if (this.el) return;
     this.el = document.createElement('div');
     this.el.className = 'stage-overlay';
+    this.el.setAttribute('role', 'dialog');
+    this.el.setAttribute('aria-modal', 'true');
+    this.el.setAttribute('aria-label', this.title || 'Stage');
+    this.el.setAttribute('data-performance-surface', '');
     this.el.innerHTML = `
       <div class="stage-overlay__chrome" aria-hidden="false">
         <div>
@@ -71,7 +76,11 @@ export class CanvasStageRenderer {
     this.el.querySelector('[data-stage-view-next]')?.addEventListener('click', () => this._shiftView(1));
     this._bindInputStrip();
     this._bindViewSwipe();
-    document.body.appendChild(this.el);
+    this._modalTeardown = mountModal(this.el, {
+      initialFocus: '.stage-overlay__close',
+      closeOnBackdrop: false,
+      onDismiss: () => this.close(),
+    });
 
     if (this.eventStream) {
       this._unsubscribe = this.eventStream.subscribe(payload => this._receiveStreamEvent(payload));
@@ -197,10 +206,14 @@ export class CanvasStageRenderer {
   }
 
   close({ silent = false } = {}) {
+    if (!this.el && !this._modalTeardown) return;
     if (this._raf) cancelAnimationFrame(this._raf);
     this._raf = null;
     this._unsubscribe?.();
     this._unsubscribe = null;
+    const teardown = this._modalTeardown;
+    this._modalTeardown = null;
+    teardown?.();
     this.el?.remove();
     this.el = null;
     this.canvas = null;

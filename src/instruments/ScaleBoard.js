@@ -52,7 +52,7 @@ export class ScaleBoard {
     this._activeStepMidis = [];
     this._stepEditorOverlay = null;
     this._stepEditorOctave = 0;
-    this._stepEditorKeyHandler = null;
+    this._stepEditorTeardown = null;
     this._stepEditorSequence = [];
     this._stepEditorAltTarget = null;
     this._stepEditorUndoStack = [];

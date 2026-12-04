@@ -188,5 +188,7 @@ test('live voices and wav export render the same phrase', async ({ page }) => {
   });
   expect(drift.peak).toBeGreaterThan(0.02);
   expect(drift.bendChanges).toBe(true);
-  expect(drift.maxDrift).toBeLessThan(0.002);
+  expect(drift.correlation, JSON.stringify(drift)).toBeGreaterThan(0.999);
+  expect(drift.relativeRms, JSON.stringify(drift)).toBeLessThan(0.001);
+  expect(drift.maxDrift, JSON.stringify(drift)).toBeLessThan(0.002);
 });

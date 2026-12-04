@@ -69,6 +69,7 @@ function schedulePart(engine, ctx, phrase = {}) {
   }
   if (phrase.patch || sampleBuffer || phrase.sampleMap) {
     const synth = new WebAudioSynth(engine);
+    synth._random = phrase.random || Math.random;
     synth.init();
     const patch = { ...(phrase.patch || {}) };
     if (sampleBuffer || phrase.sampleMap) {
@@ -94,6 +95,7 @@ function schedulePart(engine, ctx, phrase = {}) {
   }
   if (phrase.hits?.length) {
     const kit = new SketchKit(null, { engine, headless: true });
+    kit._random = phrase.random || Math.random;
     kit._kitId = phrase.kitId || 'classic';
     kit.init();
     kit.setSoundTraits(traits);
@@ -103,8 +105,28 @@ function schedulePart(engine, ctx, phrase = {}) {
   }
 }
 
+/**
+ * Pull an OfflineAudioContext one render quantum at a time. Chrome otherwise
+ * sometimes applies a block of automation one quantum late, and two renders of
+ * the same graph differ by a few thousandths at that boundary.
+ */
+export function renderScheduledContext(ctx) {
+  const frames = ctx?.length || 0;
+  const sampleRate = ctx?.sampleRate || 0;
+  if (typeof ctx?.suspend === 'function' && frames > 256 && sampleRate > 0) {
+    const last = frames - 128;
+    for (let frame = 128; frame < last; frame += 128) {
+      ctx.suspend(frame / sampleRate).then(() => ctx.resume());
+    }
+  }
+  return ctx.startRendering();
+}
+
 export function schedulePhrase(engine, ctx, phrase = {}) {
-  for (const part of phrase.parts || [phrase]) schedulePart(engine, ctx, part);
+  const random = phrase.random;
+  for (const part of phrase.parts || [phrase]) {
+    schedulePart(engine, ctx, random && !part.random ? { ...part, random } : part);
+  }
   return ctx;
 }
 
@@ -114,8 +136,8 @@ export async function renderPhraseSamples(phrase = {}) {
   const length = Math.max(1, Math.ceil(durationSec * sampleRate));
   const ctx = createOfflineContext(2, length, sampleRate);
   const engine = createVoiceEngine(ctx);
-  withSeededRandom(phrase.random, () => schedulePhrase(engine, ctx, phrase));
-  const rendered = await ctx.startRendering();
+  schedulePhrase(engine, ctx, phrase);
+  const rendered = await renderScheduledContext(ctx);
   const left = new Float32Array(rendered.getChannelData(0));
   const right = rendered.numberOfChannels > 1
     ? new Float32Array(rendered.getChannelData(1))

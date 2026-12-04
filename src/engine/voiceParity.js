@@ -11,7 +11,7 @@ import {
   OFFLINE_SAMPLE_RATE,
   createVoiceEngine,
   renderPhraseSamples,
-  withSeededRandom,
+  renderScheduledContext,
 } from './offlineVoice.js';
 import { createOfflineContext } from './OfflineAudioContextShim.js';
 
@@ -67,7 +67,7 @@ async function renderLivePhrase(phrase) {
   const length = Math.max(1, Math.ceil(phrase.durationSec * sampleRate));
   const ctx = createOfflineContext(2, length, sampleRate);
   const engine = createVoiceEngine(ctx);
-  withSeededRandom(phrase.random, () => {
+  {
     for (const part of phrase.parts || []) {
       let sampleBuffer = null;
       if (part.sampleData) {
@@ -76,6 +76,7 @@ async function renderLivePhrase(phrase) {
       }
       if (part.patch || sampleBuffer) {
         const synth = new WebAudioSynth(engine);
+        synth._random = phrase.random || Math.random;
         synth.init();
         const patch = { ...(part.patch || {}) };
         if (sampleBuffer) {
@@ -93,6 +94,7 @@ async function renderLivePhrase(phrase) {
       }
       if (part.hits?.length) {
         const kit = new SketchKit(null, { engine, headless: true });
+        kit._random = phrase.random || Math.random;
         kit._kitId = part.kitId || 'classic';
         kit.init();
         kit.setSoundTraits(part.traits || {});
@@ -101,9 +103,9 @@ async function renderLivePhrase(phrase) {
         for (const hit of part.hits) kit._triggerSound(hit.type || 'kick', hit.time || 0, hit.velocity ?? 0.8);
       }
     }
-  });
-  const rendered = await ctx.startRendering();
-  return rendered.getChannelData(0);
+  }
+  const rendered = await renderScheduledContext(ctx);
+  return new Float32Array(rendered.getChannelData(0));
 }
 
 function peakOf(samples) {
@@ -115,18 +117,59 @@ function peakOf(samples) {
 function driftOf(left, right) {
   const length = Math.min(left.length, right.length);
   let drift = 0;
-  for (let i = 0; i < length; i++) drift = Math.max(drift, Math.abs((left[i] || 0) - (right[i] || 0)));
-  return drift;
+  let at = 0;
+  for (let i = 0; i < length; i++) {
+    const delta = Math.abs((left[i] || 0) - (right[i] || 0));
+    if (delta > drift) {
+      drift = delta;
+      at = i;
+    }
+  }
+  return { drift, at };
+}
+
+function relativeRms(left, right) {
+  const length = Math.min(left.length, right.length);
+  let error = 0;
+  let energy = 0;
+  for (let i = 0; i < length; i++) {
+    const a = left[i] || 0;
+    const delta = a - (right[i] || 0);
+    error += delta * delta;
+    energy += a * a;
+  }
+  if (energy <= 0) return error > 0 ? Infinity : 0;
+  return Math.sqrt(error / energy);
+}
+
+function correlationOf(left, right) {
+  const length = Math.min(left.length, right.length);
+  let dot = 0;
+  let leftEnergy = 0;
+  let rightEnergy = 0;
+  for (let i = 0; i < length; i++) {
+    const a = left[i] || 0;
+    const b = right[i] || 0;
+    dot += a * b;
+    leftEnergy += a * a;
+    rightEnergy += b * b;
+  }
+  const scale = Math.sqrt(leftEnergy * rightEnergy);
+  return scale > 0 ? dot / scale : 1;
 }
 
 export async function measureVoiceDrift() {
-  const phrase = parityPhrase(true);
-  const exported = await renderPhraseSamples({ ...phrase, random: randomFrom(0x51ed) });
+  const exported = await renderPhraseSamples({ ...parityPhrase(true), random: randomFrom(0x51ed) });
   const live = await renderLivePhrase({ ...parityPhrase(true), random: randomFrom(0x51ed) });
   const unbent = await renderPhraseSamples({ ...parityPhrase(false), random: randomFrom(0x51ed) });
+  const compared = driftOf(exported.left, live);
+  const bend = driftOf(exported.left, unbent.left);
   return {
-    maxDrift: driftOf(exported.left, live),
+    maxDrift: compared.drift,
+    driftSec: compared.at / OFFLINE_SAMPLE_RATE,
+    relativeRms: relativeRms(exported.left, live),
+    correlation: correlationOf(exported.left, live),
     peak: peakOf(exported.left),
-    bendChanges: driftOf(exported.left, unbent.left) > 0.01,
+    bendChanges: bend.drift > 0.01,
   };
 }

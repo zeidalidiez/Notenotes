@@ -18,6 +18,7 @@ import { normalizeStereoWidth, panForVoice } from '../engine/StereoWidth.js';
 import { adsrEnvelopeValueAt, createAttackDecayCurve } from '../engine/EnvelopeCurves.js';
 import { pickZone, playableMidi } from './sampleZone.js';
 import { humanize } from '../engine/Humanize.js';
+import { rendersOffline, stopAfterSilence } from '../engine/sourceStop.js';
 
 /** Maximum simultaneous voices */
 const MAX_VOICES = 8;
@@ -109,6 +110,7 @@ export class WebAudioSynth {
     /** Current patch */
     this.patch = { ...DEFAULT_PATCH };
     this.soundTraits = defaultSoundTraits();
+    this._random = Math.random;
     this._toneInput = null;
     this._effectNodes = [];
     this._lfo = null;
@@ -193,6 +195,10 @@ export class WebAudioSynth {
    */
   getSynthInput() {
     return this._toneInput || null;
+  }
+
+  _rng() {
+    return (this._random || Math.random)();
   }
 
   _traitCurve(id) {
@@ -378,8 +384,8 @@ export class WebAudioSynth {
       }, { once: true });
 
       if (p.playbackMode === 'oneShot') {
-        const stopAt = now + (sampleBuffer.duration / source.playbackRate.value) + 0.05;
-        try { source.stop(stopAt); } catch (_) {}
+        const silentAt = now + (sampleBuffer.duration / source.playbackRate.value) + 0.05;
+        stopAfterSilence(env.gain, source, silentAt, ctx.sampleRate, rendersOffline(ctx));
       }
       return;
     }
@@ -462,7 +468,7 @@ export class WebAudioSynth {
     this._scheduleFilterEnvelope(filter, baseFilterFreq, now);
     filter.Q.setValueAtTime(p.filter.Q, now);
 
-    const h = humanize(0.7); // subtle per-note pitch drift + level variation
+    const h = humanize(0.7, this._rng.bind(this)); // subtle per-note pitch drift + level variation
     const driveAmount = velocityAdjustedDrive(p.drive, velocity, p.velocityResponse);
     const drive = driveAmount > 0 ? ctx.createWaveShaper() : null;
     if (drive) {
@@ -566,16 +572,19 @@ export class WebAudioSynth {
     // We use setTargetAtTime for a smoother release instead of linearRamp to avoid clicks if the value isn't exact
     voice.env.gain.setTargetAtTime(0, now, Math.max(0.003, releaseSeconds / 3));
 
-    // Schedule oscillator stop after release
-    const stopAt = now + releaseSeconds + 0.1;
-    if (voice.source) { try { voice.source.stop(stopAt); } catch (_) {} }
-    if (voice.osc) { try { voice.osc.stop(stopAt); } catch (_) {} }
-    if (voice.osc2) { try { voice.osc2.stop(stopAt); } catch (_) {} }
-    for (const osc of voice.oscillators || []) { try { osc.stop(stopAt); } catch (_) {} }
-    for (const osc of voice.oscillators2 || []) { try { osc.stop(stopAt); } catch (_) {} }
-    if (voice.vibrato?.lfo) { try { voice.vibrato.lfo.stop(stopAt); } catch (_) {} }
-    if (voice.noise) { try { voice.noise.source.stop(stopAt); } catch (_) {} }
-    if (voice.fmMod) { try { voice.fmMod.stop(stopAt); } catch (_) {} }
+    // Stop only after the amp is exactly zero. A render-quantum slip in stop()
+    // then cuts silence instead of moving a click between offline renders.
+    const silentAt = now + releaseSeconds + 0.1;
+    stopAfterSilence(voice.env?.gain, [
+      voice.source,
+      voice.osc,
+      voice.osc2,
+      voice.vibrato?.lfo,
+      voice.noise?.source,
+      voice.fmMod,
+      ...(voice.oscillators || []),
+      ...(voice.oscillators2 || []),
+    ], silentAt, this.engine.ctx?.sampleRate, rendersOffline(this.engine.ctx));
     voice.releaseScheduledAt = now;
   }
 
@@ -816,7 +825,7 @@ export class WebAudioSynth {
           continue;
         }
         const t = i / length;
-        const noise = Math.random() * 2 - 1;
+        const noise = this._rng() * 2 - 1;
         low = low * 0.82 + noise * 0.18;
         const bright = noise * Math.max(0, 1 - t * 2.2);
         const tail = low * Math.pow(1 - t, decay);
@@ -842,7 +851,7 @@ export class WebAudioSynth {
     const data = buffer.getChannelData(0);
     let last = 0;
     for (let i = 0; i < length; i++) {
-      last = last * 0.72 + (Math.random() * 2 - 1) * 0.28;
+      last = last * 0.72 + (this._rng() * 2 - 1) * 0.28;
       data[i] = last;
     }
 

@@ -88,6 +88,23 @@ test('a later clip without modulation does not inherit the previous clip bend', 
   }
 });
 
+test('recorded bend follows the modulation cursor and skips points still ahead', () => {
+  const pe = Object.create(PlaybackEngine.prototype);
+  pe._lastModIdx = new Map();
+  const snippet = {
+    modulation: [
+      { tick: 0, pitchBend: 0.5 },
+      { tick: 480, pitchBend: 1 },
+      { tick: 960, pitchBend: -1 },
+    ],
+  };
+  assert.equal(pe._recordedBendCents(snippet, 100, 'c'), 100);
+  assert.equal(pe._recordedBendCents({ modulation: [] }, 100, 'c'), 0);
+  pe._lastModIdx.set('c', 1);
+  assert.equal(pe._recordedBendCents(snippet, 500, 'c'), 200);
+  assert.equal(pe._recordedBendCents(snippet, 200, 'c'), 100);
+});
+
 test('a note before the clip start (negative offset) never triggers', () => {
   const ctx = freshEngine();
   const transport = makeFakeTransport({ ticksPerBar: 1920 });

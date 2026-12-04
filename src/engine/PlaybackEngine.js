@@ -563,10 +563,13 @@ export class PlaybackEngine {
         // Play melodic notes
         const synth = instDef?.type === 'synth' ? this._getSynthForTrack(track) : null;
         if (instDef?.type === 'synth' && synth) {
-          // One synth is shared by every clip on the track. A clip with no bend
-          // must not keep the previous clip's cents.
-          synth._bendCents = this._recordedBendCents(snippet, localTick);
-          for (const note of events.notes.get(timelineLocalTick) || []) {
+          const starting = events.notes.get(timelineLocalTick) || [];
+          if (starting.length) {
+            // One synth is shared by every clip on the track. Look up this clip's
+            // bend only when a note starts, from the modulation cursor.
+            synth._bendCents = this._recordedBendCents(snippet, localTick, clipKey);
+          }
+          for (const note of starting) {
             synth.setSoundTraits(clip.soundTraits || note.soundTraits || snippet.soundTraits || this.project?.settings?.soundTraits);
             synth.noteOn(note.pitch, note.velocity ?? 0.8, nextTickTime);
             const noteOffTick = tick + Math.max(1, Math.round((note.durationTick ?? 240) * timeScale));
@@ -877,10 +880,11 @@ export class PlaybackEngine {
     return response.arrayBuffer();
   }
 
-  _recordedBendCents(snippet, localTick) {
+  _recordedBendCents(snippet, localTick, clipKey) {
     const mod = snippet?.modulation;
     if (!mod?.length) return 0;
-    let idx = 0;
+    let idx = clipKey ? (this._lastModIdx.get(clipKey) ?? 0) : 0;
+    if (idx < 0 || idx >= mod.length) idx = 0;
     while (idx < mod.length && mod[idx].tick <= localTick) idx++;
     idx -= 1;
     if (idx < 0 || mod[idx].tick > localTick) return 0;
